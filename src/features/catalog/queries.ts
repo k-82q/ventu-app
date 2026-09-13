@@ -1,0 +1,50 @@
+import { useQuery } from "@tanstack/react-query";
+import * as api from "@/api/client";
+
+export const useCategories = () =>
+  useQuery({ queryKey: ["categories"], queryFn: api.getCategories });
+
+export const useServicesByCategory = (categoryId: string) =>
+  useQuery({
+    queryKey: ["services", categoryId],
+    queryFn: () => api.getServicesByCategory(categoryId),
+  });
+
+export const useFeaturedServices = () =>
+  useQuery({ queryKey: ["featured-services"], queryFn: api.getFeaturedServices });
+
+export const useCategoryBySlug = (slug: string) =>
+  useQuery({
+    queryKey: ["category", slug],
+    queryFn: () => api.getCategoryBySlug(slug),
+  });
+
+export const useProvidersByCategory = (slug: string) =>
+  useQuery({
+    queryKey: ["providers", slug],
+    queryFn: () => api.getProvidersByCategory(slug),
+  });
+
+export const useProvider = (id: string) =>
+  useQuery({
+    queryKey: ["provider", id],
+    queryFn: () => api.getProvider(id),
+    enabled: !!id,
+  });
+
+export const useProviderProfile = (id: string) =>
+  useQuery({
+    queryKey: ["provider-profile", id],
+    queryFn: () => api.getProviderProfile(id),
+    enabled: !!id,
+  });
+
+export const useSlots = (providerId: string) =>
+  useQuery({
+    queryKey: ["slots", providerId],
+    queryFn: () => api.getSlots(providerId),
+    enabled: !!providerId,
+  });
+
+export const useAddresses = () =>
+  useQuery({ queryKey: ["addresses"], queryFn: api.getAddresses });

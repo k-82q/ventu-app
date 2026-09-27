@@ -1,9 +1,9 @@
 /**
- * Cliente API. Todas las lecturas ahora vienen de Supabase.
- * Las mutaciones financieras (crear reserva, confirmar, aceptar/rechazar)
- * se resolverán por Edge Functions (OBS-32); por ahora lanzan error.
+ * Cliente API. Lecturas desde Supabase, mutaciones via Edge Functions.
  */
 
+import { supabase } from "@/lib/supabase";
+import { invokeCommand } from "@/lib/commands";
 import type { Booking, Earnings } from "./types";
 
 // ── Catálogo (Supabase) ─────────────────────────────────────────
@@ -35,7 +35,7 @@ export {
 // ── Notificaciones (Supabase) ───────────────────────────────────
 export { getNotifications, getNotificationPrefs } from "./notifications-api";
 
-// ── Ingresos del maestro (pendiente OBS-32) ─────────────────────
+// ── Ingresos del maestro (pendiente integración PSP) ────────────
 export async function getEarnings(): Promise<Earnings> {
   return {
     monthLabel: new Date().toLocaleDateString("es-CL", { month: "long", year: "numeric" }),
@@ -48,32 +48,71 @@ export async function getEarnings(): Promise<Earnings> {
   };
 }
 
-// ── Mutaciones (pendiente Edge Functions OBS-32) ────────────────
+// ── Mutaciones (Edge Functions) ─────────────────────────────────
 
 export interface CreateBookingInput {
   providerId: string;
-  slotLabel: string;
-  addressLine: string;
+  slotId: string;
+  addressId?: string;
   phone: string;
-  idempotencyKey: string;
 }
 
-export async function createBooking(_input: CreateBookingInput): Promise<Booking> {
-  throw new Error("El sistema de reservas aún no está disponible. Próximamente.");
+export async function createBooking(input: CreateBookingInput): Promise<Booking> {
+  const { data: svc } = await supabase
+    .from("services")
+    .select("id")
+    .eq("provider_id", input.providerId)
+    .eq("is_active", true)
+    .order("price_clp")
+    .limit(1)
+    .single();
+  if (!svc) throw new Error("Este maestro no tiene servicios activos.");
+
+  const { data: slot } = await supabase
+    .from("availability")
+    .select("weekday, start_time")
+    .eq("id", input.slotId)
+    .single();
+  if (!slot) throw new Error("La franja seleccionada ya no está disponible.");
+
+  const now = new Date();
+  const today = now.getDay();
+  let daysAhead = ((slot.weekday as number) - today + 7) % 7;
+  const [hh, mm] = (slot.start_time as string).split(":").map(Number);
+  if (daysAhead === 0 && (now.getHours() > hh || (now.getHours() === hh && now.getMinutes() >= mm))) {
+    daysAhead = 7;
+  }
+  const scheduled = new Date(now);
+  scheduled.setDate(scheduled.getDate() + daysAhead);
+  scheduled.setHours(hh, mm, 0, 0);
+
+  const result = await invokeCommand("booking-create", {
+    serviceId: svc.id,
+    scheduledAt: scheduled.toISOString(),
+    addressId: input.addressId,
+    notes: input.phone ? `Contacto: ${input.phone}` : "",
+  });
+  return result as unknown as Booking;
 }
 
 export interface ConfirmCompletionInput {
   bookingId: string;
-  idempotencyKey: string;
 }
 
-export async function confirmCompletion(_input: ConfirmCompletionInput): Promise<Booking> {
-  throw new Error("La confirmación de servicio aún no está disponible. Próximamente.");
+export async function confirmCompletion(input: ConfirmCompletionInput): Promise<Booking> {
+  const result = await invokeCommand("booking-transition", {
+    bookingId: input.bookingId,
+    to: "completed",
+  });
+  return result as unknown as Booking;
 }
 
-export async function respondJobRequest(_input: {
+export async function respondJobRequest(input: {
   requestId: string;
   action: "accept" | "reject";
 }): Promise<void> {
-  throw new Error("La gestión de solicitudes aún no está disponible. Próximamente.");
+  await invokeCommand("booking-transition", {
+    bookingId: input.requestId,
+    to: input.action === "accept" ? "accepted" : "rejected",
+  });
 }

@@ -38,16 +38,12 @@ export default function ReservaDetalle() {
   const booking = useBooking(id);
   const confirm = useConfirmCompletion();
   const [sheet, setSheet] = React.useState(false);
-  // Se crea al primer intento y se reusa en reintentos: una sola liberación.
-  const idempotencyKey = React.useRef<string | null>(null);
-
   const b = booking.data;
   const canSign = b?.confirmationStatus === "pending";
 
   const onSign = () => {
     if (!b || confirm.isPending) return;
-    idempotencyKey.current ??= `cf-${b.id}-${Date.now()}`;
-    confirm.mutate({ bookingId: b.id, idempotencyKey: idempotencyKey.current }, { onSuccess: () => setSheet(false) });
+    confirm.mutate({ bookingId: b.id }, { onSuccess: () => setSheet(false) });
   };
 
   return (

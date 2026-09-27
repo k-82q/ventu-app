@@ -38,9 +38,6 @@ export default function Reserva() {
   const [pickedSlotId, setSlotId] = React.useState<string>();
   const [phone, setPhone] = React.useState("");
   const [touched, setTouched] = React.useState(false);
-  // Se crea al primer intento y se reusa en reintentos: misma reserva, un solo cobro.
-  const idempotencyKey = React.useRef<string | null>(null);
-
   const p = provider.data;
   const address = addresses.data?.[0];
   const slotId = pickedSlotId ?? slots.data?.[0]?.id;
@@ -50,9 +47,8 @@ export default function Reserva() {
   const onConfirm = () => {
     setTouched(true);
     if (!ready || !p || !slot || !address || create.isPending) return;
-    idempotencyKey.current ??= `bk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     create.mutate(
-      { providerId: p.id, slotLabel: slot.label, addressLine: address.line, phone, idempotencyKey: idempotencyKey.current },
+      { providerId: p.id, slotId: slot.id, addressId: address.id, phone },
       { onSuccess: () => router.replace("/reservas") },
     );
   };

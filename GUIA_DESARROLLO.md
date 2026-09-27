@@ -43,7 +43,7 @@ resumen** — nunca al revés.
 **Pendiente (bloqueadores primero):**
 - **OBS-23 tareas 3–6:** AuthProvider, pantallas auth, protección de rutas, verificación.
   Ver specs en `.kiro/specs/autenticacion-movil/`.
-- OBS-31: Catálogo nativo (reemplazar mocks).
+- ~~OBS-31: Catálogo nativo~~ — hecho: `catalog.ts` + `catalog-providers.ts` reemplazan mocks.
 - OBS-32: Reservar desde el móvil (depende de OBS-29 del backend).
 - OBS-42: Push notifications.
 

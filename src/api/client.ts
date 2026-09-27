@@ -1,13 +1,12 @@
 /**
- * Cliente API. Hoy sirve datos mock con latencia simulada; mañana estas
- * mismas firmas llaman a Supabase (lecturas RLS) y Edge Functions
- * (comandos sensibles: crear reserva idempotente, pagar, confirmar).
+ * Cliente API. Las lecturas de catálogo ahora vienen de Supabase
+ * (catalog.ts + catalog-providers.ts). El resto sigue con mocks
+ * hasta sus respectivos OBS.
  * Las mutaciones financieras NUNCA se resuelven en el cliente.
  */
 
 import {
   addresses,
-  categories,
   earnings,
   initialBookings,
   jobRequests,
@@ -15,9 +14,7 @@ import {
   notificationPrefs,
   notifications,
   paymentMethods,
-  providerProfiles,
   providers,
-  services,
   slotsByProvider,
   userProfile,
 } from "./mock";
@@ -25,82 +22,31 @@ import type {
   Address,
   AppNotification,
   Booking,
-  Category,
   Earnings,
   JobRequest,
   MaestroVisit,
   NotificationPref,
   PaymentMethod,
-  Provider,
-  ProviderProfile,
-  Service,
   TimeSlot,
   UserProfile,
 } from "./types";
 
+export {
+  getCategories,
+  getCategoryBySlug,
+  getServicesByCategory,
+  getFeaturedServices,
+} from "./catalog";
+export {
+  getProvider,
+  getProviderProfile,
+  getProvidersByCategory,
+} from "./catalog-providers";
+export type { FeaturedService } from "./types";
+
 const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
 
-/* Estado en memoria de la sesión de demo. */
 let bookings: Booking[] = [...initialBookings];
-
-export async function getCategories(): Promise<Category[]> {
-  await delay();
-  return categories;
-}
-
-export async function getServicesByCategory(categoryId: string): Promise<Service[]> {
-  await delay();
-  return services.filter((s) => s.categoryId === categoryId);
-}
-
-export async function getCategoryBySlug(slug: string): Promise<Category | undefined> {
-  await delay(100);
-  return categories.find((c) => c.slug === slug);
-}
-
-export interface FeaturedService extends Service {
-  categoryIcon: Category["icon"];
-  categorySlug: string;
-}
-
-/** Servicios más pedidos, mezclados entre oficios: la portada no
-    repite las categorías que ya viven en la cuadrícula de arriba. */
-export async function getFeaturedServices(): Promise<FeaturedService[]> {
-  await delay();
-  return services
-    .map((s) => {
-      const cat = categories.find((c) => c.id === s.categoryId)!;
-      return { ...s, categoryIcon: cat.icon, categorySlug: cat.slug };
-    })
-    .sort((a, b) => b.completedCount - a.completedCount)
-    .slice(0, 4);
-}
-
-export async function getProvidersByCategory(_slug: string): Promise<Provider[]> {
-  await delay();
-  return providers;
-}
-
-export async function getProvider(id: string): Promise<Provider | undefined> {
-  await delay(100);
-  return providers.find((p) => p.id === id);
-}
-
-export async function getProviderProfile(id: string): Promise<ProviderProfile | undefined> {
-  await delay();
-  const base = providers.find((p) => p.id === id);
-  if (!base) return undefined;
-  const detail = providerProfiles[id] ?? {
-    credentialNote: `Instalador ${base.credential ?? "certificado"} vigente, validado contra el registro de la SEC. Emite boleta de honorarios.`,
-    stats: { services: base.reviewCount, yearsActive: 5, punctuality: "94%" },
-    services: [
-      { name: "Visita diagnóstica", priceClp: base.visitPriceClp, note: "Se descuenta del trabajo si lo tomas" },
-    ],
-    photoCount: 0,
-    reviews: [],
-  };
-  return { ...base, ...detail };
-}
 
 /* ── Modo maestro ─────────────────────────────────────────────── */
 

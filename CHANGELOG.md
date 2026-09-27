@@ -5,6 +5,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-42 · Tarea 4: registro del dispositivo para push. `src/lib/push-notifications.ts`
+  con `registerForPushNotifications`, `unregisterPushToken`, `addForegroundListener`,
+  `addResponseListener` y `refreshLastSeen`. El AuthProvider registra el Expo push token
+  en `device_push_tokens` al detectar SIGNED_IN (una vez por sesión), lo borra al cerrar
+  sesión, y refresca `last_seen_at` al volver a foreground vía AppState.
+  Dependencia nueva: `expo-notifications` (SDK de push nativo de Expo, requerido para
+  pedir permiso, obtener el token y escuchar notificaciones en primer y segundo plano).
 - OBS-31 · Catálogo nativo. Las lecturas de categorías, servicios y proveedores
   ahora consultan Supabase vía `src/api/catalog.ts` y `src/api/catalog-providers.ts`
   en lugar de mock.ts. `client.ts` reexporta el catálogo y conserva mocks para las

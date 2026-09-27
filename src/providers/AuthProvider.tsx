@@ -1,25 +1,23 @@
 /**
  * Contexto de sesión de la app. `useAuth()` es la única forma de leer
  * o cambiar la sesión desde pantallas y features.
- * ---------------------------------------------------------------
- * Al montar: restaura la sesión guardada (`getSession`, req. 1.1) y se
- * suscribe a `onAuthStateChange` (req. 6.1). Desde ahí, TODO cambio de
- * sesión (login, logout, refresco de token, revocación) entra por la
- * suscripción (req. 6.2 / 5.3): las acciones no tocan el estado a mano.
- * Al desmontar: cancela la suscripción.
  */
 
 import React, { createContext, useContext } from "react";
+import { AppState } from "react-native";
 import * as auth from "@/lib/auth";
 import type { Session, SignUpResult, User } from "@/lib/auth";
+import {
+  registerForPushNotifications,
+  refreshLastSeen,
+  unregisterPushToken,
+} from "@/lib/push-notifications";
 
 type AuthContextValue = {
   user: User | null;
   session: Session | null;
-  /** true mientras se restaura la sesión al arrancar (req. 1.2). */
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
-  /** Devuelve si hay que confirmar el correo antes de entrar (req. 3.3). */
   signUp: (email: string, password: string, fullName: string) => Promise<SignUpResult>;
   signOut: () => Promise<void>;
 };
@@ -32,17 +30,28 @@ export function useAuth(): AuthContextValue {
   return value;
 }
 
+async function wrappedSignOut(): Promise<void> {
+  try {
+    await unregisterPushToken();
+  } catch (e: unknown) {
+    const reason = e instanceof Error ? e.message : String(e);
+    console.warn(`[push] no se pudo borrar el token: ${reason}`);
+  }
+  await auth.signOut();
+}
+
 const actions = {
   signIn: async (email: string, password: string) => {
     await auth.signIn(email, password);
   },
   signUp: auth.signUp,
-  signOut: auth.signOut,
+  signOut: wrappedSignOut,
 };
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = React.useState<Session | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const didRegisterPush = React.useRef(false);
 
   React.useEffect(() => {
     let alive = true;
@@ -52,8 +61,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (alive) setSession(restored);
       })
       .catch((error: unknown) => {
-        // Solo llega aquí un fallo de red: la sesión guardada se conserva
-        // y se reintenta en el próximo arranque o refresco.
         const reason = error instanceof Error ? error.message : String(error);
         console.warn(`[AuthProvider] no se pudo restaurar la sesión: ${reason}`);
       })
@@ -61,8 +68,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (alive) setLoading(false);
       });
 
-    const subscription = auth.onAuthStateChange((_event, next) => {
+    const subscription = auth.onAuthStateChange((event, next) => {
       if (alive) setSession(next);
+      if (event === "SIGNED_IN" && next?.user && !didRegisterPush.current) {
+        didRegisterPush.current = true;
+        registerForPushNotifications(next.user.id).catch((e: unknown) => {
+          const reason = e instanceof Error ? e.message : String(e);
+          console.warn(`[push] registro falló: ${reason}`);
+        });
+      }
+      if (event === "SIGNED_OUT") didRegisterPush.current = false;
     });
 
     return () => {
@@ -70,6 +85,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       subscription.unsubscribe();
     };
   }, []);
+
+  const hasSession = session !== null;
+  React.useEffect(() => {
+    if (!hasSession) return;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void refreshLastSeen();
+    });
+    return () => sub.remove();
+  }, [hasSession]);
 
   const value = React.useMemo<AuthContextValue>(
     () => ({ user: session?.user ?? null, session, loading, ...actions }),

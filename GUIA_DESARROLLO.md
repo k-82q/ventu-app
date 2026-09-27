@@ -18,6 +18,9 @@ cliente firma la conformidad.
 | `.kiro/specs/autenticacion-movil/requirements.md` | Requisitos EARS de auth | Al implementar una tarea de auth |
 | `.kiro/specs/autenticacion-movil/design.md` | Arquitectura de auth | Antes de tocar auth |
 | `.kiro/specs/autenticacion-movil/tasks.md` | Plan de implementación con checkboxes | Para saber qué sigue |
+| `.kiro/specs/notificaciones-push/requirements.md` | Requisitos EARS de push (OBS-42) | Al implementar una tarea de notificaciones |
+| `.kiro/specs/notificaciones-push/design.md` | Arquitectura push (cruza Capstone + VentuAPP) | Antes de tocar notificaciones |
+| `.kiro/specs/notificaciones-push/tasks.md` | Plan de implementación con checkboxes | Para saber qué sigue en OBS-42 |
 | `.kiro/steering/prohibiciones.md` | **Fuente canónica** de lo prohibido | Siempre |
 | `.kiro/steering/structure.md` | **Fuente canónica** del layout y los techos | Siempre |
 
@@ -43,9 +46,13 @@ resumen** — nunca al revés.
   limpieza de caché TanStack Query, verificación smoke test contra Supabase real.
 - OBS-31: Catálogo nativo — `catalog.ts` + `catalog-providers.ts` reemplazan mocks.
 
+- OBS-32: Reservar desde el móvil — completo (Edge Functions `booking-create` y
+  `booking-transition` en Capstone, cableadas en `src/lib/commands.ts`).
+
 **Pendiente (bloqueadores primero):**
-- OBS-32: Reservar desde el móvil (depende de OBS-29 del backend).
-- OBS-42: Push notifications.
+- OBS-42: Push notifications. Spec en `.kiro/specs/notificaciones-push/`, 8 tareas
+  repartidas entre Capstone (Edge Functions 1–3) y VentuAPP (cliente 4–8).
+  Tareas 1–3 (Capstone) y 4 (registro de dispositivo) hechas; faltan 5–8 (VentuAPP).
 
 ---
 

@@ -68,6 +68,7 @@ src/
     auth.ts                  Funciones de autenticación (signIn, signUp, signOut, session)
     auth-errors.ts           AuthFailure tipado: traduce errores de Supabase Auth
     device-preferences.ts    Preferencias locales no secretas (tema): SecureStore / localStorage
+    push-notifications.ts   Registro de push token, listeners, refresh last_seen_at
 
   providers/
     AuthProvider.tsx          Contexto de sesión. useAuth() hook.

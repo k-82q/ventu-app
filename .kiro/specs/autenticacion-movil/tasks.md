@@ -22,57 +22,62 @@ paralelo una vez que el AuthProvider exista.
         - Exportar la instancia única `supabase`
         - _Requirements: 1.1, 1.4_
 
-- [ ] 2. Crear las funciones de autenticación
-    - [ ] 2.1 Crear `src/lib/auth.ts`
+- [x] 2. Crear las funciones de autenticación
+    - [x] 2.1 Crear `src/lib/auth.ts`
         - `signIn`, `signUp`, `signOut`, `getSession`, `onAuthStateChange`
         - `signUp` pasa `full_name` en `options.data` para el trigger `handle_new_user`
         - Ningún `catch` que trague (P-16)
         - _Requirements: 2.1, 3.1, 4.1_
 
-- [ ] 3. Crear el AuthProvider
-    - [ ] 3.1 Crear `src/providers/AuthProvider.tsx`
+- [x] 3. Crear el AuthProvider
+    - [x] 3.1 Crear `src/providers/AuthProvider.tsx`
         - Contexto con `user`, `session`, `loading`, `signIn`, `signUp`, `signOut`
         - Al montar: `getSession()` + suscripción a `onAuthStateChange`
         - Al desmontar: cancelar suscripción
         - Hook `useAuth()` exportado
         - _Requirements: 1.1, 1.2, 1.3, 6.1, 6.2_
-    - [ ] 3.2 Integrar en `src/app/_layout.tsx`
+    - [x] 3.2 Integrar en `src/app/_layout.tsx`
         - Envolver la app con `<AuthProvider>`
         - Mantener splash screen mientras `loading`
         - _Requirements: 1.2, 5.1, 5.2_
 
-- [ ] 4. Crear las pantallas de autenticación
-    - [ ] 4.1 Crear `src/app/(auth)/_layout.tsx`
+- [x] 4. Crear las pantallas de autenticación
+    - [x] 4.1 Crear `src/app/(auth)/_layout.tsx`
         - Layout que redirige a `(tabs)/` si hay sesión
         - _Requirements: 5.2_
-    - [ ] 4.2 Crear `src/app/(auth)/login.tsx`
+    - [x] 4.2 Crear `src/app/(auth)/login.tsx`
         - Formulario email + contraseña con validación zod
         - Botón deshabilitado durante la petición, indicador de carga
         - Error genérico en credenciales inválidas
         - Link a registro
         - Usar componentes del theme (`src/theme/components.native.tsx`)
         - _Requirements: 2.1, 2.2, 2.3, 2.4_
-    - [ ] 4.3 Crear `src/app/(auth)/register.tsx`
+    - [x] 4.3 Crear `src/app/(auth)/register.tsx`
         - Formulario nombre + email + contraseña con validación zod
         - Estado "Revisa tu correo" si Supabase requiere confirmación
         - Mismo patrón de error genérico
         - _Requirements: 3.1, 3.2, 3.3, 3.4_
 
-- [ ] 5. Proteger las rutas existentes
-    - [ ] 5.1 Modificar `src/app/(tabs)/_layout.tsx`
+- [x] 5. Proteger las rutas existentes
+    - [x] 5.1 Proteger `(tabs)` — resuelto en el grupo `src/app/(app)/_layout.tsx`
         - Redirigir a `(auth)/login` si no hay sesión
         - _Requirements: 5.1, 5.3_
-    - [ ] 5.2 Modificar `src/app/(maestro)/_layout.tsx`
+    - [x] 5.2 Modificar `src/app/(app)/(maestro)/_layout.tsx`
         - Redirigir a `(auth)/login` si no hay sesión
         - Verificar `is_provider` si aplica
         - _Requirements: 5.1, 5.2_
-    - [ ] 5.3 Agregar logout en la pantalla de perfil
+    - [x] 5.3 Agregar logout en la pantalla de perfil
         - Botón de cerrar sesión que llama `signOut()` del contexto
         - Limpiar caché de TanStack Query
         - _Requirements: 4.1, 4.2_
 
-- [ ] 6. Verificación final
-    - [ ] 6.1 Smoke test manual
+- [x] 6. Verificación final
+    - [x] 6.1 Smoke test manual
+        - Resultado (2026-09-27): login/logout, rutas protegidas y error de credenciales
+          probados en web contra Supabase real. Cierre/reapertura probado con `src/lib`
+          real y un SecureStore simulado (límite 2048 B) en procesos separados: sesión
+          restaurada; trozo perdido o token vencido → sesión borrada. **Pendiente: repetir
+          cierre/reapertura en un dispositivo real (Expo Go).**
         - Login → tabs visibles → logout → login visible
         - Cerrar app → reabrir → sesión restaurada
         - Credenciales inválidas → error visible

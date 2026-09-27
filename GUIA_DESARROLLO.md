@@ -14,7 +14,7 @@ cliente firma la conformidad.
 |---|---|---|
 | `docs/adr/0001-modelo-datos-y-custodia.md` | ADR del modelo de datos canónico | Antes de tocar esquema o tipos |
 | `src/api/types.ts` | Contratos de dominio (enums + interfaces) | Antes de crear o modificar un tipo |
-| `supabase/migrations/0002_schema.sql` | Tablas + constraints del modelo canónico | Al implementar queries o mutaciones |
+| `supabase/migrations/20260926000200_schema.sql` | Tablas + constraints del modelo canónico | Al implementar queries o mutaciones |
 | `.kiro/specs/autenticacion-movil/requirements.md` | Requisitos EARS de auth | Al implementar una tarea de auth |
 | `.kiro/specs/autenticacion-movil/design.md` | Arquitectura de auth | Antes de tocar auth |
 | `.kiro/specs/autenticacion-movil/tasks.md` | Plan de implementación con checkboxes | Para saber qué sigue |
@@ -30,21 +30,25 @@ resumen** — nunca al revés.
 
 **Hecho:**
 - Scaffold Expo con expo-router, estructura de features, design system, mocks (OBS-22).
-- Esquema canónico Supabase: `0001_enums.sql` + `0002_schema.sql` (~25 tablas).
+- Esquema canónico Supabase: 5 migraciones aplicadas (enums, schema, RLS,
+  functions/triggers, seed). Base conectada y sincronizada.
 - Tipos de dominio en `src/api/types.ts` con tres enums separados (booking, payment,
   confirmation).
 - Mocks completos en `src/api/mock.ts` y `src/api/client.ts`.
 - Pantallas de cliente (tabs: home, reservas, perfil, soporte) y maestro (solicitudes,
   agenda, ingresos, perfil).
+- OBS-23 tareas 1–2: cliente Supabase con SecureStore + funciones auth (signIn, signUp,
+  signOut, getSession, onAuthStateChange) + AuthFailure tipado.
 
 **Pendiente (bloqueadores primero):**
-- Migraciones SQL: 0003_rls.sql, 0004_functions_triggers.sql, 0005_seed.sql.
-- **OBS-23: Auth + SecureStore** — el siguiente paso. Ver specs en `.kiro/specs/autenticacion-movil/`.
+- **OBS-23 tareas 3–6:** AuthProvider, pantallas auth, protección de rutas, verificación.
+  Ver specs en `.kiro/specs/autenticacion-movil/`.
 - OBS-31: Catálogo nativo (reemplazar mocks).
 - OBS-32: Reservar desde el móvil (depende de OBS-29 del backend).
 - OBS-42: Push notifications.
 
-**Sin cablear:** Supabase real — hoy todo corre con mocks.
+**Cablear Supabase:** `.env` con URL y anon key para conectar la app al backend real.
+Falta crear `.env` a partir de `.env.example`.
 
 ---
 

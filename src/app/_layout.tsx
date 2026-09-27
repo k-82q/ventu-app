@@ -8,6 +8,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider, fonts, themes } from "@/theme/theme.native";
 import { ThemePreferenceProvider, useThemePreference } from "@/theme/theme-preference";
 import { ToastProvider } from "@/theme/toast";
+import { AuthProvider, useAuth } from "@/providers/AuthProvider";
+import { useResetCacheOnSignOut } from "@/features/auth/use-reset-cache-on-sign-out";
 import { Platform, View, useColorScheme } from "react-native";
 
 SplashScreen.preventAutoHideAsync();
@@ -18,14 +20,26 @@ const queryClient = new QueryClient({
   },
 });
 
+/* La sesión se restaura en paralelo con la carga de fuentes: el
+   AuthProvider monta de inmediato y el splash espera a ambos (req. 1.2). */
 export default function RootLayout() {
-  const [loaded] = useFonts(fonts);
+  return (
+    <AuthProvider>
+      <AppGate />
+    </AuthProvider>
+  );
+}
+
+function AppGate() {
+  const [fontsLoaded] = useFonts(fonts);
+  const { loading: restoringSession } = useAuth();
+  const ready = fontsLoaded && !restoringSession;
 
   React.useEffect(() => {
-    if (loaded) SplashScreen.hideAsync();
-  }, [loaded]);
+    if (ready) void SplashScreen.hideAsync();
+  }, [ready]);
 
-  if (!loaded) return null;
+  if (!ready) return null;
 
   return (
     <SafeAreaProvider>
@@ -40,6 +54,7 @@ export default function RootLayout() {
 
 /** Resuelve el modo efectivo: la preferencia manda sobre el sistema. */
 function ThemedApp() {
+  useResetCacheOnSignOut();
   const system = useColorScheme();
   const { preference } = useThemePreference();
   const mode = preference === "system" ? (system === "dark" ? "dark" : "light") : preference;

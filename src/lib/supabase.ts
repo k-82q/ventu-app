@@ -11,7 +11,7 @@
 
 import { AppState, Platform } from "react-native";
 import Constants from "expo-constants";
-import { createClient, processLock, type SupabaseClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
 import { secureSessionStorage } from "./secure-session-storage";
@@ -45,7 +45,6 @@ export const supabase: SupabaseClient = createClient(config.url, config.anonKey,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,
-    lock: processLock,
   },
 });
 

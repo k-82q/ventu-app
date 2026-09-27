@@ -5,10 +5,38 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-23 · Tarea 6: verificación final. Smoke test en web contra Supabase real
+  (login → tabs → logout → login, rutas protegidas, credenciales inválidas) y de
+  cierre/reapertura con `src/lib` real sobre un SecureStore simulado: la sesión
+  (~2,4 KB, 4 trozos) se restaura; un trozo perdido o un token vencido la borran.
+  Queda repetir la reapertura en dispositivo real.
+- OBS-23 · Tarea 5: protección de rutas. Todas las rutas privadas pasan al grupo
+  `src/app/(app)/` (las URLs no cambian), cuyo layout redirige a `/login` sin sesión,
+  incluida la expiración o revocación en uso. `(maestro)` exige además
+  `profiles.is_provider`, leído de Supabase (`src/api/profiles.ts`, `useUserRoles`).
+  Perfil muestra «Modo maestro» solo a proveedores y agrega «Cerrar sesión». La caché
+  de TanStack Query se vacía cada vez que no hay sesión.
+- OBS-23 · Tarea 4: pantallas de acceso en `src/app/(auth)/` — `login` y `register` con
+  validación zod antes de enviar, botón deshabilitado con indicador durante la
+  petición, error genérico que no revela si la cuenta existe, y estado «Revisa tu
+  correo» cuando Supabase exige confirmación. El layout de `(auth)` redirige a las
+  tabs en cuanto hay sesión. Lógica de formulario en `src/features/auth/`.
+- OBS-23 · Tarea 3: `AuthProvider` + `useAuth()` en `src/providers/AuthProvider.tsx`.
+  Restaura la sesión al montar, se suscribe a `onAuthStateChange` y cancela al
+  desmontar. `src/app/_layout.tsx` lo monta en la raíz y mantiene el splash hasta que
+  fuentes y sesión están listas. `src/lib/auth.ts` reexporta los tipos de sesión.
+- OBS-23 · Tarea 2: funciones de autenticación en `src/lib/auth.ts` (`signIn`, `signUp`,
+  `signOut`, `getSession`, `onAuthStateChange`). `signUp` envía `full_name` en
+  `options.data` para el trigger `handle_new_user`. Los errores se lanzan como
+  `AuthFailure` tipado (`src/lib/auth-errors.ts`); credenciales inválidas, correo
+  existente y correo sin confirmar comparten un solo tipo para no revelar si la
+  cuenta existe.
 - OBS-23 · Tarea 1: cliente Supabase único en `src/lib/supabase.ts`, con la sesión
   persistida en SecureStore mediante `src/lib/secure-session-storage.ts` (troceada en
   entradas de ≤1800 bytes por el límite de ~2048 bytes de SecureStore). En web la
   sesión vive solo en memoria. El refresco del token se pausa en segundo plano.
+  Sin la opción `lock` (obsoleta desde supabase-js 2.117: el cliente coordina el
+  refresco sin lock; hay un solo cliente por app).
 - Dependencia `@supabase/supabase-js`.
 - `.env.example` con `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY`;
   `.env` se agrega a `.gitignore`.

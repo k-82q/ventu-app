@@ -43,24 +43,28 @@ buen módulo; `helpers` no lo es.
 ```
 src/
   app/                       Expo Router: layouts y pantallas. Sin lógica de negocio.
-    (tabs)/                  Tab navigator del cliente
-    (maestro)/               Tab navigator del proveedor
     (auth)/                  Pantallas de autenticación (solo sin sesión)
-    booking/                 Flujo de reserva [providerId]
-    category/                Categoría [slug]
-    provider/                Perfil de proveedor [id]
-    reserva/                 Detalle de reserva [id]
-    cuenta/                  Sub-pantallas de cuenta del cliente
+    (app)/                   Todo lo privado. Su _layout exige sesión: toda ruta
+                             nueva va aquí y nace protegida. No cambia las URLs.
+      (tabs)/                Tab navigator del cliente
+      (maestro)/             Tab navigator del proveedor (exige is_provider)
+      booking/               Flujo de reserva [providerId]
+      category/              Categoría [slug]
+      provider/              Perfil de proveedor [id]
+      reserva/               Detalle de reserva [id]
+      cuenta/                Sub-pantallas de cuenta del cliente
 
   api/
     types.ts                 Contratos de dominio (enums + interfaces). Fuente canónica.
     client.ts                Funciones de acceso a datos (hoy mocks, mañana Supabase)
+    profiles.ts              Lecturas reales de profiles (roles de la cuenta)
     mock.ts                  Datos de demo. SE ELIMINA al conectar Supabase real.
 
   lib/
     supabase.ts              Cliente Supabase único (config + createClient).
     secure-session-storage.ts  Storage adapter de sesión sobre SecureStore (troceado).
     auth.ts                  Funciones de autenticación (signIn, signUp, signOut, session)
+    auth-errors.ts           AuthFailure tipado: traduce errores de Supabase Auth
     device-preferences.ts    Preferencias locales no secretas (tema): SecureStore / localStorage
 
   providers/
@@ -73,6 +77,10 @@ src/
     booking/phone.ts         Validación del móvil de contacto (Chile)
     maestro/queries.ts       Hooks TanStack Query para modo maestro
     account/queries.ts       Hooks TanStack Query para cuenta del cliente
+    auth/schemas.ts          Validación zod de login y registro
+    auth/messages.ts         Copy de errores de acceso (sin revelar si la cuenta existe)
+    auth/use-auth-form.ts    Estado de formulario de acceso (valores, errores, envío)
+    auth/use-reset-cache-on-sign-out.ts  Vacía la caché de TanStack sin sesión
 
   components/
     ServiceCard.tsx          Tarjeta de servicio reutilizable
@@ -93,6 +101,9 @@ src/
     SupportCaseButton.tsx    Abrir caso de soporte
     SignConformitySheet.tsx  Hoja de confirmación de firma de conformidad
     StickyFooter.tsx         Barra inferior fija para la acción principal
+    AuthFormLayout.tsx       Marco de las pantallas de acceso
+    AuthFields.tsx           Campos de correo y contraseña
+    AuthSwitchLink.tsx       Enlace entre login y registro
 
   theme/
     tokens.ts                Design tokens (colores, espaciado, tipografía)
@@ -103,12 +114,15 @@ src/
 
 supabase/
   migrations/
-    0001_enums.sql           Tipos enumerados del dominio
-    0002_schema.sql          Tablas + constraints del modelo canónico
+    20260926000100_enums.sql              Tipos enumerados del dominio
+    20260926000200_schema.sql             Tablas + constraints del modelo canónico
+    20260926000300_rls.sql                RLS + políticas por rol
+    20260926000400_functions_triggers.sql  Triggers: handle_new_user, rating rollup, ledger guards, state machine
+    20260926000500_seed.sql               Comunas RM, categorías, documentos legales
 ```
 
 **`src/api/types.ts` es el contrato canónico.** Los enums de la UI reflejan exactamente
-los de la DB (`0001_enums.sql`). Si cambia un enum en la DB, cambia aquí primero. La app
+los de la DB (`20260926000100_enums.sql`). Si cambia un enum en la DB, cambia aquí primero. La app
 no inventa estados.
 
 **`src/api/client.ts` tiene mocks hoy.** Las firmas son las definitivas; la
@@ -136,4 +150,4 @@ cuando el conteo llegue a cero).
 
 - ADR del modelo de datos: #[[file:docs/adr/0001-modelo-datos-y-custodia.md]]
 - Tipos de dominio: #[[file:src/api/types.ts]]
-- Esquema canónico: #[[file:supabase/migrations/0002_schema.sql]]
+- Esquema canónico: #[[file:supabase/migrations/20260926000200_schema.sql]]

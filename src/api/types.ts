@@ -130,6 +130,11 @@ export interface Earnings {
   movements: Movement[];
 }
 
+export interface FeaturedService extends Service {
+  categoryIcon: Category["icon"];
+  categorySlug: string;
+}
+
 export interface TimeSlot {
   id: string;
   label: string;

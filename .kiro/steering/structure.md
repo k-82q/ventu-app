@@ -56,9 +56,11 @@ src/
 
   api/
     types.ts                 Contratos de dominio (enums + interfaces). Fuente canónica.
-    client.ts                Funciones de acceso a datos (hoy mocks, mañana Supabase)
+    client.ts                Reexporta catálogo + mocks restantes (maestro, booking, cuenta)
+    catalog.ts               Categorías y servicios desde Supabase
+    catalog-providers.ts     Proveedores del catálogo desde Supabase
     profiles.ts              Lecturas reales de profiles (roles de la cuenta)
-    mock.ts                  Datos de demo. SE ELIMINA al conectar Supabase real.
+    mock.ts                  Datos de demo para lo que aún no va contra Supabase.
 
   lib/
     supabase.ts              Cliente Supabase único (config + createClient).
@@ -125,8 +127,9 @@ supabase/
 los de la DB (`20260926000100_enums.sql`). Si cambia un enum en la DB, cambia aquí primero. La app
 no inventa estados.
 
-**`src/api/client.ts` tiene mocks hoy.** Las firmas son las definitivas; la
-implementación cambia a Supabase. No cambies las firmas sin actualizar `types.ts`.
+**`src/api/client.ts` reexporta catálogo desde catalog.ts y catalog-providers.ts.**
+Las funciones restantes (maestro, booking, cuenta) siguen con mocks hasta sus OBS.
+No cambies las firmas sin actualizar `types.ts`.
 
 **`src/lib/` no tiene dependencias hacia `src/features/` ni `src/app/`.** Es el sumidero
 del grafo: infraestructura pura.

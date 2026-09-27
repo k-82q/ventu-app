@@ -18,15 +18,8 @@ export default function Notificaciones() {
   const insets = useSafeAreaInsets();
   const prefs = useNotificationPrefs();
 
-  /* Estado local sembrado desde la query: en la demo no se persiste. */
+  /* Solo los cambios del usuario sobre lo que trae la query: en la demo no se persiste. */
   const [enabled, setEnabled] = React.useState<Record<string, boolean>>({});
-  React.useEffect(() => {
-    if (prefs.data) {
-      setEnabled((prev) =>
-        Object.keys(prev).length ? prev : Object.fromEntries(prefs.data.map((p) => [p.id, p.enabled])),
-      );
-    }
-  }, [prefs.data]);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>

@@ -5,6 +5,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-23 · Tarea 1: cliente Supabase único en `src/lib/supabase.ts`, con la sesión
+  persistida en SecureStore mediante `src/lib/secure-session-storage.ts` (troceada en
+  entradas de ≤1800 bytes por el límite de ~2048 bytes de SecureStore). En web la
+  sesión vive solo en memoria. El refresco del token se pausa en segundo plano.
+- Dependencia `@supabase/supabase-js`.
+- `.env.example` con `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY`;
+  `.env` se agrega a `.gitignore`.
 - `make verify` (lint + typecheck + limits), `scripts/check_limits.sh` y configuración
   de ESLint (`eslint`, `eslint-config-expo`), con `max-lines-per-function` (60) en
   `warn` mientras se paga la deuda de pantallas existentes.

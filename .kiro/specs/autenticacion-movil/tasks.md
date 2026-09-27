@@ -11,12 +11,12 @@ paralelo una vez que el AuthProvider exista.
 
 ---
 
-- [ ] 1. Crear el cliente Supabase con SecureStore adapter
-    - [ ] 1.1 Instalar `@supabase/supabase-js` (si no está)
+- [x] 1. Crear el cliente Supabase con SecureStore adapter
+    - [x] 1.1 Instalar `@supabase/supabase-js` (si no está)
         - Verificar que `expo-secure-store` ya está en `package.json` (lo está)
         - Crear `.env.example` con `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_ANON_KEY`
         - _Requirements: 1.4_
-    - [ ] 1.2 Crear `src/lib/supabase.ts`
+    - [x] 1.2 Crear `src/lib/supabase.ts`
         - Storage adapter que mapea `getItem`/`setItem`/`removeItem` a SecureStore
         - Leer URL y key de `expo-constants` (app.json extra o env vars)
         - Exportar la instancia única `supabase`

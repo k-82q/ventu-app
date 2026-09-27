@@ -58,7 +58,8 @@ src/
     mock.ts                  Datos de demo. SE ELIMINA al conectar Supabase real.
 
   lib/
-    supabase.ts              Cliente Supabase único. SecureStore como storage adapter.
+    supabase.ts              Cliente Supabase único (config + createClient).
+    secure-session-storage.ts  Storage adapter de sesión sobre SecureStore (troceado).
     auth.ts                  Funciones de autenticación (signIn, signUp, signOut, session)
     device-preferences.ts    Preferencias locales no secretas (tema): SecureStore / localStorage
 

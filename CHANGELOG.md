@@ -5,6 +5,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-31 · Catálogo nativo. Las lecturas de categorías, servicios y proveedores
+  ahora consultan Supabase vía `src/api/catalog.ts` y `src/api/catalog-providers.ts`
+  en lugar de mock.ts. `client.ts` reexporta el catálogo y conserva mocks para las
+  funciones que aún no migran (maestro, booking, cuenta). `FeaturedService` se mueve
+  a `types.ts`. El conteo de proveedores por categoría, el precio mínimo del maestro,
+  la próxima disponibilidad y las reseñas se calculan con queries reales (RLS
+  `authenticated`). Dinero siempre entero vía `Number()` sobre bigint de PostgreSQL.
 - OBS-23 · Tarea 6: verificación final. Smoke test en web contra Supabase real
   (login → tabs → logout → login, rutas protegidas, credenciales inválidas) y de
   cierre/reapertura con `src/lib` real sobre un SecureStore simulado: la sesión

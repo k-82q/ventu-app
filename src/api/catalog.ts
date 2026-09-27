@@ -1,0 +1,106 @@
+/**
+ * Catálogo — categorías y servicios desde Supabase.
+ * RLS: authenticated puede SELECT catálogo completo.
+ */
+
+import { supabase } from "@/lib/supabase";
+import type { Category, FeaturedService, Service } from "./types";
+
+// ── Categorías ────────────────────────────────────────────────
+
+export async function getCategories(): Promise<Category[]> {
+  const [catRes, svcRes] = await Promise.all([
+    supabase.from("categories").select("id, slug, name, icon").eq("is_active", true).order("name"),
+    supabase.from("services").select("category_id, provider_id").eq("is_active", true),
+  ]);
+  if (catRes.error) throw new Error(`Categorías: ${catRes.error.message}`);
+  if (svcRes.error) throw new Error(`Servicios: ${svcRes.error.message}`);
+
+  const sets = new Map<string, Set<string>>();
+  for (const s of svcRes.data ?? []) {
+    if (!sets.has(s.category_id)) sets.set(s.category_id, new Set());
+    sets.get(s.category_id)!.add(s.provider_id);
+  }
+
+  return (catRes.data ?? []).map((c) => ({
+    id: c.id as string,
+    slug: c.slug as string,
+    name: c.name as string,
+    icon: c.icon as Category["icon"],
+    providerCount: sets.get(c.id as string)?.size ?? 0,
+  }));
+}
+
+export async function getCategoryBySlug(
+  slug: string,
+): Promise<Category | undefined> {
+  const { data: cat, error } = await supabase
+    .from("categories")
+    .select("id, slug, name, icon")
+    .eq("slug", slug)
+    .eq("is_active", true)
+    .maybeSingle();
+  if (error) throw new Error(`Categoría: ${error.message}`);
+  if (!cat) return undefined;
+
+  const { data: svcs, error: e2 } = await supabase
+    .from("services")
+    .select("provider_id")
+    .eq("category_id", cat.id)
+    .eq("is_active", true);
+  if (e2) throw new Error(`Conteo proveedores: ${e2.message}`);
+
+  return {
+    id: cat.id,
+    slug: cat.slug,
+    name: cat.name,
+    icon: cat.icon as Category["icon"],
+    providerCount: new Set((svcs ?? []).map((s) => s.provider_id as string)).size,
+  };
+}
+
+// ── Servicios ─────────────────────────────────────────────────
+
+function mapService(s: Record<string, unknown>): Service {
+  return {
+    id: s.id as string,
+    categoryId: s.category_id as string,
+    title: s.title as string,
+    warrantyMonths: s.warranty_months as number,
+    completedCount: 0,
+    priceClp: Number(s.price_clp),
+  };
+}
+
+export async function getServicesByCategory(
+  categoryId: string,
+): Promise<Service[]> {
+  const { data, error } = await supabase
+    .from("services")
+    .select("id, category_id, title, warranty_months, price_clp")
+    .eq("category_id", categoryId)
+    .eq("is_active", true)
+    .order("title");
+  if (error) throw new Error(`Servicios: ${error.message}`);
+  return (data ?? []).map(mapService);
+}
+
+export async function getFeaturedServices(): Promise<FeaturedService[]> {
+  const { data, error } = await supabase
+    .from("services")
+    .select(
+      "id, category_id, title, warranty_months, price_clp, categories!inner(icon, slug)",
+    )
+    .eq("is_active", true)
+    .limit(4);
+  if (error) throw new Error(`Servicios destacados: ${error.message}`);
+
+  return (data ?? []).map((s) => {
+    const cat = s.categories as unknown as Record<string, unknown> | null;
+    return {
+      ...mapService(s),
+      categoryIcon: (cat?.icon ?? "wrench") as Category["icon"],
+      categorySlug: (cat?.slug ?? "") as string,
+    };
+  });
+}

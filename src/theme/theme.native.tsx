@@ -11,6 +11,11 @@
 import React, { createContext, useContext } from "react";
 import { StyleSheet, Platform, useColorScheme } from "react-native";
 import { palette, type } from "./tokens";
+import {
+  Inter_400Regular,
+  Inter_700Bold,
+  Inter_900Black,
+} from "@expo-google-fonts/inter";
 
 /* ── Tema ──────────────────────────────────────────────────────
    tokens.ts guarda { hex, hsl } por color; nativo solo usa hex.  */
@@ -83,12 +88,6 @@ export const elevation = {
    archivo: fontWeight solo no basta.
 
    useFonts(fonts) en el root, y no renderizar hasta que cargue.  */
-
-import {
-  Inter_400Regular,
-  Inter_700Bold,
-  Inter_900Black,
-} from "@expo-google-fonts/inter";
 
 export const fonts = {
   "Inter-Regular": Inter_400Regular,

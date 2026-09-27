@@ -1,19 +1,29 @@
 /**
  * Navegación del modo maestro: Agenda · Solicitudes · Ingresos · Perfil.
  * Mismo límite de 4 destinos por rol (DESIGN-RULES §9).
+ *
+ * La sesión ya la exige el grupo (app); aquí se exige además que la
+ * cuenta sea proveedora (profiles.is_provider, req. 5.2). Si no lo es, o
+ * no se pudo verificar, vuelve a las tabs del cliente.
  */
 
 import React from "react";
-import { Tabs } from "expo-router";
+import { Redirect, Tabs } from "expo-router";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Calendar, CreditCard, MessageCircle, User } from "lucide-react-native";
 import { useTheme } from "@/theme/theme.native";
 import { space } from "@/theme/tokens";
+import { useUserRoles } from "@/features/account/queries";
 
 export default function MaestroLayout() {
   const c = useTheme();
   const insets = useSafeAreaInsets();
   const bottom = Math.max(insets.bottom, space[3]);
+  const roles = useUserRoles();
+
+  if (roles.isPending) return <View style={{ flex: 1, backgroundColor: c.background }} />;
+  if (!roles.data?.isProvider) return <Redirect href="/" />;
 
   return (
     <Tabs

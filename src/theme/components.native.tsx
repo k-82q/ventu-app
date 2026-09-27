@@ -22,7 +22,6 @@ import {
   ScrollView,
   StyleSheet,
   type ViewStyle,
-  type TextStyle,
   type StyleProp,
   type TextProps as RNTextProps,
 } from "react-native";

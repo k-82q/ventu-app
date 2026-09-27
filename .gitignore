@@ -31,6 +31,7 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
 .env*.local
 
 # typescript
@@ -45,6 +46,6 @@ example
 # herramientas de agentes / config local (no versionar)
 .agents/
 
-# documentación de arquitectura y backend (viven en otro repo)
-docs/
-supabase/
+# Supabase: versionar migraciones y config, ignorar artefactos locales
+supabase/.temp/
+supabase/.branches/

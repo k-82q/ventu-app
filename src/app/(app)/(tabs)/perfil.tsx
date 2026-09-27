@@ -1,18 +1,20 @@
 /**
- * Perfil del cliente. Auth real (Supabase + SecureStore) llega en la
- * fase de scaffolding de sesión; por ahora estructura y navegación.
+ * Perfil del cliente: datos de cuenta, apariencia, acceso al modo
+ * maestro (solo cuentas proveedoras) y cierre de sesión. Los datos del
+ * perfil aún vienen del mock (OBS-31); roles y sesión ya son reales.
  */
 
 import React from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ChevronRight, Moon, Smartphone, Sun, Wrench } from "lucide-react-native";
+import { ChevronRight, LogOut, Moon, Smartphone, Sun, Wrench } from "lucide-react-native";
 import { Avatar, Card, Divider, SectionHeader, Skeleton, Text } from "@/theme/components.native";
 import { elevation, useTheme } from "@/theme/theme.native";
 import { layout, radius, space } from "@/theme/tokens";
 import { useThemePreference, type ThemePreference } from "@/theme/theme-preference";
-import { useUserProfile } from "@/features/account/queries";
+import { useUserProfile, useUserRoles } from "@/features/account/queries";
+import { useAuth } from "@/providers/AuthProvider";
 
 const ROWS: { label: string; href: Href }[] = [
   { label: "Datos personales", href: "/cuenta/datos-personales" },
@@ -24,7 +26,6 @@ const ROWS: { label: string; href: Href }[] = [
 
 export default function Perfil() {
   const c = useTheme();
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const profile = useUserProfile();
   const p = profile.data;
@@ -62,53 +63,44 @@ export default function Perfil() {
           <AppearanceControl />
         </View>
 
-        <Card style={{ padding: 0 }}>
-          {ROWS.map((row, i) => (
-            <React.Fragment key={row.label}>
-              {i > 0 && <Divider />}
-              <Pressable
-                onPress={() => router.push(row.href)}
-                accessibilityRole="button"
-                style={({ pressed }) => ({
-                  minHeight: layout.touchMin + 4,
-                  paddingHorizontal: space[4],
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  backgroundColor: pressed ? c.muted : "transparent",
-                })}
-              >
-                <Text variant="body">{row.label}</Text>
-                <ChevronRight size={18} color={c.mutedForeground} strokeWidth={2} />
-              </Pressable>
-            </React.Fragment>
-          ))}
-        </Card>
+        <AccountLinks />
 
-        <Pressable
-          onPress={() => router.replace("/(maestro)/agenda")}
-          accessibilityRole="button"
-          style={({ pressed }) => ({
-            height: layout.touchMin + 4,
-            borderRadius: radius.control,
-            borderWidth: 1,
-            borderColor: c.input,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: space[2],
-            backgroundColor: pressed ? c.muted : "transparent",
-          })}
-        >
-          <Wrench size={18} color={c.foreground} strokeWidth={2} />
-          <Text variant="body" style={{ fontFamily: "Inter-Bold" }}>Modo maestro</Text>
-        </Pressable>
+        <AccountActions />
 
         <Text variant="caption" tone="muted">
           Ventu · Santiago RM · Versión 1.0.0
         </Text>
       </ScrollView>
     </View>
+  );
+}
+
+function AccountLinks() {
+  const c = useTheme();
+  const router = useRouter();
+  return (
+    <Card style={{ padding: 0 }}>
+      {ROWS.map((row, i) => (
+        <React.Fragment key={row.label}>
+          {i > 0 && <Divider />}
+          <Pressable
+            onPress={() => router.push(row.href)}
+            accessibilityRole="button"
+            style={({ pressed }) => ({
+              minHeight: layout.touchMin + 4,
+              paddingHorizontal: space[4],
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              backgroundColor: pressed ? c.muted : "transparent",
+            })}
+          >
+            <Text variant="body">{row.label}</Text>
+            <ChevronRight size={18} color={c.mutedForeground} strokeWidth={2} />
+          </Pressable>
+        </React.Fragment>
+      ))}
+    </Card>
   );
 }
 
@@ -171,5 +163,65 @@ function AppearanceControl() {
         );
       })}
     </View>
+  );
+}
+
+/** Modo maestro (solo si la cuenta es proveedora, req. 5.2) y logout
+    (req. 4.1): la sesión pasa a null y el grupo (app) redirige al login. */
+function AccountActions() {
+  const router = useRouter();
+  const roles = useUserRoles();
+  const { signOut } = useAuth();
+  const [leaving, setLeaving] = React.useState(false);
+
+  const onSignOut = async () => {
+    setLeaving(true);
+    await signOut();
+  };
+
+  return (
+    <View style={{ gap: space[2] }}>
+      {roles.data?.isProvider ? (
+        <OutlineAction icon={Wrench} label="Modo maestro" onPress={() => router.replace("/agenda")} />
+      ) : null}
+      <OutlineAction icon={LogOut} label={leaving ? "Cerrando sesión…" : "Cerrar sesión"} disabled={leaving} onPress={onSignOut} />
+    </View>
+  );
+}
+
+function OutlineAction({
+  icon: Icon,
+  label,
+  disabled,
+  onPress,
+}: {
+  icon: typeof Wrench;
+  label: string;
+  disabled?: boolean;
+  onPress: () => void;
+}) {
+  const c = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled, busy: !!disabled }}
+      style={({ pressed }) => ({
+        height: layout.touchMin + 4,
+        borderRadius: radius.control,
+        borderWidth: 1,
+        borderColor: c.input,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: space[2],
+        opacity: disabled ? 0.55 : 1,
+        backgroundColor: pressed ? c.muted : "transparent",
+      })}
+    >
+      <Icon size={18} color={c.foreground} strokeWidth={2} />
+      <Text variant="body" style={{ fontFamily: "Inter-Bold" }}>{label}</Text>
+    </Pressable>
   );
 }

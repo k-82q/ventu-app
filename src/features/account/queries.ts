@@ -6,6 +6,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import * as api from "@/api/client";
+import { getUserRoles } from "@/api/profiles";
+import { useAuth } from "@/providers/AuthProvider";
 
 export const useUserProfile = () =>
   useQuery({ queryKey: ["user-profile"], queryFn: api.getUserProfile });
@@ -18,3 +20,13 @@ export const useNotificationPrefs = () =>
 
 export const useNotifications = () =>
   useQuery({ queryKey: ["notifications"], queryFn: api.getNotifications });
+
+/** Roles de la cuenta con sesión (req. 5.2). Se desactiva sin sesión. */
+export const useUserRoles = () => {
+  const userId = useAuth().user?.id;
+  return useQuery({
+    queryKey: ["user-roles", userId],
+    queryFn: () => getUserRoles(userId as string),
+    enabled: !!userId,
+  });
+};

@@ -157,6 +157,13 @@ export interface UserProfile {
   memberSince: string;
 }
 
+/** Capacidades de la cuenta (profiles.is_provider / is_admin). Una misma
+    cuenta puede ser cliente y maestro. */
+export interface UserRoles {
+  isProvider: boolean;
+  isAdmin: boolean;
+}
+
 export interface PaymentMethod {
   id: string;
   brand: "Visa" | "Mastercard" | "Redcompra";

@@ -70,7 +70,7 @@ export default function PerfilMaestro() {
         </Card>
 
         <Pressable
-          onPress={() => router.replace("/(tabs)")}
+          onPress={() => router.replace("/")}
           accessibilityRole="button"
           style={({ pressed }) => ({
             height: layout.touchMin + 4,

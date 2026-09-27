@@ -3,40 +3,39 @@
  * ---------------------------------------------------------------
  * El tema visual sigue viviendo en theme.native.tsx; esto solo
  * decide QUÉ modo se resuelve: seguir al sistema, o forzar claro /
- * oscuro desde Ajustes. Se persiste para que la elección sobreviva
- * a recargas, con un almacén distinto por plataforma:
- *   · web    → localStorage
- *   · nativo → expo-secure-store
- * Cualquier fallo de almacenamiento degrada a memoria: la app
- * arranca igual, solo no recuerda la elección.
+ * oscuro desde Ajustes. Se persiste para que la elección
+ * sobreviva a recargas vía `src/lib/device-preferences` (localStorage
+ * en web, SecureStore en nativo). Si el almacén falla se avisa y se
+ * degrada a memoria: la app arranca igual, solo no recuerda la elección.
  */
 
 import React, { createContext, useContext } from "react";
-import { Platform } from "react-native";
-import * as SecureStore from "expo-secure-store";
+import { readPreference, writePreference } from "@/lib/device-preferences";
 
 export type ThemePreference = "system" | "light" | "dark";
 
 const KEY = "ventu.themePreference";
 
+function warnStorage(op: string, error: unknown): void {
+  const reason = error instanceof Error ? error.message : String(error);
+  console.warn(`[theme-preference] ${op} falló, se usa memoria: ${reason}`);
+}
+
 async function loadPreference(): Promise<ThemePreference | null> {
   try {
-    const raw =
-      Platform.OS === "web"
-        ? globalThis.localStorage?.getItem(KEY) ?? null
-        : await SecureStore.getItemAsync(KEY);
+    const raw = await readPreference(KEY);
     return raw === "light" || raw === "dark" || raw === "system" ? raw : null;
-  } catch {
+  } catch (error) {
+    warnStorage("load", error);
     return null;
   }
 }
 
 async function savePreference(value: ThemePreference): Promise<void> {
   try {
-    if (Platform.OS === "web") globalThis.localStorage?.setItem(KEY, value);
-    else await SecureStore.setItemAsync(KEY, value);
-  } catch {
-    /* memoria: la sesión funciona, no persiste */
+    await writePreference(KEY, value);
+  } catch (error) {
+    warnStorage("save", error);
   }
 }
 

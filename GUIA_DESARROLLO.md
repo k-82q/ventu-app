@@ -37,18 +37,15 @@ resumen** — nunca al revés.
 - Mocks completos en `src/api/mock.ts` y `src/api/client.ts`.
 - Pantallas de cliente (tabs: home, reservas, perfil, soporte) y maestro (solicitudes,
   agenda, ingresos, perfil).
-- OBS-23 tareas 1–2: cliente Supabase con SecureStore + funciones auth (signIn, signUp,
-  signOut, getSession, onAuthStateChange) + AuthFailure tipado.
+- OBS-23 completo (tareas 1–6): cliente Supabase con SecureStore, funciones auth,
+  AuthProvider + `useAuth()`, pantallas login/registro con zod, protección de rutas
+  por layout (`(app)/` exige sesión, `(auth)/` redirige con sesión), logout con
+  limpieza de caché TanStack Query, verificación smoke test contra Supabase real.
+- OBS-31: Catálogo nativo — `catalog.ts` + `catalog-providers.ts` reemplazan mocks.
 
 **Pendiente (bloqueadores primero):**
-- **OBS-23 tareas 3–6:** AuthProvider, pantallas auth, protección de rutas, verificación.
-  Ver specs en `.kiro/specs/autenticacion-movil/`.
-- ~~OBS-31: Catálogo nativo~~ — hecho: `catalog.ts` + `catalog-providers.ts` reemplazan mocks.
 - OBS-32: Reservar desde el móvil (depende de OBS-29 del backend).
 - OBS-42: Push notifications.
-
-**Cablear Supabase:** `.env` con URL y anon key para conectar la app al backend real.
-Falta crear `.env` a partir de `.env.example`.
 
 ---
 

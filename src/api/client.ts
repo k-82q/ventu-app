@@ -1,36 +1,12 @@
 /**
- * Cliente API. Las lecturas de catálogo ahora vienen de Supabase
- * (catalog.ts + catalog-providers.ts). El resto sigue con mocks
- * hasta sus respectivos OBS.
- * Las mutaciones financieras NUNCA se resuelven en el cliente.
+ * Cliente API. Todas las lecturas ahora vienen de Supabase.
+ * Las mutaciones financieras (crear reserva, confirmar, aceptar/rechazar)
+ * se resolverán por Edge Functions (OBS-32); por ahora lanzan error.
  */
 
-import {
-  addresses,
-  earnings,
-  initialBookings,
-  jobRequests,
-  maestroVisits,
-  notificationPrefs,
-  notifications,
-  paymentMethods,
-  providers,
-  slotsByProvider,
-  userProfile,
-} from "./mock";
-import type {
-  Address,
-  AppNotification,
-  Booking,
-  Earnings,
-  JobRequest,
-  MaestroVisit,
-  NotificationPref,
-  PaymentMethod,
-  TimeSlot,
-  UserProfile,
-} from "./types";
+import type { Booking, Earnings } from "./types";
 
+// ── Catálogo (Supabase) ─────────────────────────────────────────
 export {
   getCategories,
   getCategoryBySlug,
@@ -44,158 +20,60 @@ export {
 } from "./catalog-providers";
 export type { FeaturedService } from "./types";
 
-const delay = (ms = 250) => new Promise((r) => setTimeout(r, ms));
+// ── Cuenta (Supabase) ───────────────────────────────────────────
+export { getUserProfile, getPaymentMethods, getAddresses } from "./account";
 
-let bookings: Booking[] = [...initialBookings];
+// ── Reservas (Supabase lecturas) ────────────────────────────────
+export {
+  getBookings,
+  getBooking,
+  getMaestroVisits,
+  getJobRequests,
+  getSlots,
+} from "./bookings-api";
 
-/* ── Modo maestro ─────────────────────────────────────────────── */
+// ── Notificaciones (Supabase) ───────────────────────────────────
+export { getNotifications, getNotificationPrefs } from "./notifications-api";
 
-let requests: JobRequest[] = [...jobRequests];
-let visits: MaestroVisit[] = [...maestroVisits];
-
-export async function getMaestroVisits(): Promise<MaestroVisit[]> {
-  await delay();
-  return visits;
-}
-
-export async function getJobRequests(): Promise<JobRequest[]> {
-  await delay();
-  return requests;
-}
-
-export async function respondJobRequest(input: {
-  requestId: string;
-  action: "accept" | "reject";
-}): Promise<void> {
-  await delay(400);
-  const req = requests.find((r) => r.id === input.requestId);
-  if (!req) throw new Error("La solicitud ya no está disponible.");
-  requests = requests.filter((r) => r.id !== input.requestId);
-  if (input.action === "accept") {
-    visits = [
-      ...visits,
-      {
-        id: `v-${req.id}`,
-        clientInitials: req.clientInitials,
-        clientName: req.clientName,
-        address: req.comuna,
-        slotLabel: req.slotLabel,
-        serviceName: req.serviceName,
-        status: "confirmed",
-      },
-    ];
-  }
-}
-
+// ── Ingresos del maestro (pendiente OBS-32) ─────────────────────
 export async function getEarnings(): Promise<Earnings> {
-  await delay();
-  return earnings;
+  return {
+    monthLabel: new Date().toLocaleDateString("es-CL", { month: "long", year: "numeric" }),
+    monthTotalClp: 0,
+    monthDelta: "—",
+    heldClp: 0,
+    heldNote: "Sin retenciones activas",
+    payoutNote: "Pendiente activación de pagos",
+    movements: [],
+  };
 }
 
-export async function getSlots(providerId: string): Promise<TimeSlot[]> {
-  await delay(100);
-  return slotsByProvider[providerId] ?? [];
-}
-
-export async function getAddresses(): Promise<Address[]> {
-  await delay(100);
-  return addresses;
-}
-
-/* ── Cuenta del cliente ───────────────────────────────────────── */
-
-export async function getUserProfile(): Promise<UserProfile> {
-  await delay(120);
-  return userProfile;
-}
-
-export async function getPaymentMethods(): Promise<PaymentMethod[]> {
-  await delay(120);
-  return paymentMethods;
-}
-
-export async function getNotificationPrefs(): Promise<NotificationPref[]> {
-  await delay(120);
-  return notificationPrefs;
-}
-
-export async function getNotifications(): Promise<AppNotification[]> {
-  await delay(150);
-  return notifications;
-}
-
-export async function getBookings(): Promise<Booking[]> {
-  await delay();
-  return bookings;
-}
-
-export async function getBooking(id: string): Promise<Booking | undefined> {
-  await delay(120);
-  return bookings.find((b) => b.id === id);
-}
+// ── Mutaciones (pendiente Edge Functions OBS-32) ────────────────
 
 export interface CreateBookingInput {
   providerId: string;
   slotLabel: string;
   addressLine: string;
   phone: string;
-  /** Clave de idempotencia: el backend real la exige. */
   idempotencyKey: string;
 }
 
-export async function createBooking(input: CreateBookingInput): Promise<Booking> {
-  await delay(600);
-  const provider = providers.find((p) => p.id === input.providerId);
-  if (!provider) throw new Error("El maestro seleccionado ya no está disponible.");
-
-  const existing = bookings.find((b) => b.id === input.idempotencyKey);
-  if (existing) return existing;
-
-  const booking: Booking = {
-    id: input.idempotencyKey,
-    providerId: provider.id,
-    providerName: provider.name,
-    providerInitials: provider.initials,
-    trade: provider.trade,
-    slotLabel: input.slotLabel,
-    addressLine: input.addressLine,
-    amountClp: provider.visitPriceClp,
-    status: "requested",
-    paymentStatus: "authorized_or_held",
-    confirmationStatus: "not_requested",
-  };
-  bookings = [booking, ...bookings];
-  return booking;
+export async function createBooking(_input: CreateBookingInput): Promise<Booking> {
+  throw new Error("El sistema de reservas aún no está disponible. Próximamente.");
 }
 
 export interface ConfirmCompletionInput {
   bookingId: string;
-  /** Clave de idempotencia: firmar dos veces no libera dos veces. */
   idempotencyKey: string;
 }
 
-/**
- * Firmar la conformidad. Es el comando financiero sensible: libera el
- * pago retenido al maestro. En producción NUNCA se resuelve en el
- * cliente — va por Edge Function con idempotencia y máquina de estados
- * del backend; aquí solo se simula la transición.
- */
-export async function confirmCompletion(input: ConfirmCompletionInput): Promise<Booking> {
-  await delay(600);
-  const b = bookings.find((x) => x.id === input.bookingId);
-  if (!b) throw new Error("La reserva ya no está disponible.");
-  /* Idempotente: si ya está firmada, devolvemos el estado actual. */
-  if (b.confirmationStatus === "confirmed") return b;
-  if (b.confirmationStatus !== "pending") {
-    throw new Error("Esta visita aún no está lista para firmar la conformidad.");
-  }
-  const updated: Booking = {
-    ...b,
-    status: "completed",
-    paymentStatus: "released",
-    confirmationStatus: "confirmed",
-    etaNote: undefined,
-  };
-  bookings = bookings.map((x) => (x.id === b.id ? updated : x));
-  return updated;
+export async function confirmCompletion(_input: ConfirmCompletionInput): Promise<Booking> {
+  throw new Error("La confirmación de servicio aún no está disponible. Próximamente.");
+}
+
+export async function respondJobRequest(_input: {
+  requestId: string;
+  action: "accept" | "reject";
+}): Promise<void> {
+  throw new Error("La gestión de solicitudes aún no está disponible. Próximamente.");
 }

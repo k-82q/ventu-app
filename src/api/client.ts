@@ -12,6 +12,7 @@ export {
   getCategoryBySlug,
   getServicesByCategory,
   getFeaturedServices,
+  searchServices,
 } from "./catalog";
 export {
   getProvider,

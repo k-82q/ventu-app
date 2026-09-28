@@ -10,14 +10,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Bell, ChevronDown, MapPin, Search } from "lucide-react-native";
 import { Text } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
-import { useToast } from "@/theme/toast";
 import { layout, radius, space } from "@/theme/tokens";
 import { ComunaPickerSheet } from "@/components/ComunaPickerSheet";
 import { useSelectedComuna } from "@/features/catalog/comuna";
 
 export function ExploreHeader({ firstName, unread }: { firstName: string | undefined; unread: boolean }) {
   const c = useTheme();
-  const toast = useToast();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
 
   return (
@@ -43,7 +42,7 @@ export function ExploreHeader({ firstName, unread }: { firstName: string | undef
       </View>
 
       <Pressable
-        onPress={() => toast("La búsqueda estará disponible pronto")}
+        onPress={() => router.push("/buscar")}
         accessibilityRole="button"
         accessibilityLabel="Buscar servicios"
         style={{

@@ -92,28 +92,51 @@ export async function getServicesByCategory(
   return (data ?? []).map(mapService);
 }
 
+const FEATURED_SELECT =
+  "id, category_id, title, warranty_months, price_clp, categories!inner(icon, slug)";
+
+function mapFeatured(s: Record<string, unknown>): FeaturedService {
+  const cat = s.categories as Record<string, unknown> | null;
+  return {
+    ...mapService(s),
+    categoryIcon: (cat?.icon ?? "wrench") as Category["icon"],
+    categorySlug: (cat?.slug ?? "") as string,
+  };
+}
+
 export async function getFeaturedServices(
   comunaId?: string | null,
 ): Promise<FeaturedService[]> {
   const providerIds = comunaId ? await providerIdsInComuna(comunaId) : null;
   if (providerIds?.length === 0) return [];
 
-  let query = supabase
-    .from("services")
-    .select(
-      "id, category_id, title, warranty_months, price_clp, categories!inner(icon, slug)",
-    )
-    .eq("is_active", true);
+  let query = supabase.from("services").select(FEATURED_SELECT).eq("is_active", true);
   if (providerIds) query = query.in("provider_id", providerIds);
   const { data, error } = await query.limit(4);
   if (error) throw new Error(`Servicios destacados: ${error.message}`);
+  return (data ?? []).map((s) => mapFeatured(s as Record<string, unknown>));
+}
 
-  return (data ?? []).map((s) => {
-    const cat = s.categories as unknown as Record<string, unknown> | null;
-    return {
-      ...mapService(s),
-      categoryIcon: (cat?.icon ?? "wrench") as Category["icon"],
-      categorySlug: (cat?.slug ?? "") as string,
-    };
-  });
+/** `%` y `_` del usuario se buscan literales, no como comodines de ilike. */
+const escapeLike = (term: string): string => term.replace(/[\\%_]/g, (m) => `\\${m}`);
+
+/** Servicios activos cuyo título contiene `term` (ilike), con la comuna opcional. */
+export async function searchServices(
+  term: string,
+  comunaId?: string | null,
+): Promise<FeaturedService[]> {
+  const needle = term.trim();
+  if (!needle) return [];
+  const providerIds = comunaId ? await providerIdsInComuna(comunaId) : null;
+  if (providerIds?.length === 0) return [];
+
+  let query = supabase
+    .from("services")
+    .select(FEATURED_SELECT)
+    .eq("is_active", true)
+    .ilike("title", `%${escapeLike(needle)}%`);
+  if (providerIds) query = query.in("provider_id", providerIds);
+  const { data, error } = await query.order("title").limit(30);
+  if (error) throw new Error(`Búsqueda: ${error.message}`);
+  return (data ?? []).map((s) => mapFeatured(s as Record<string, unknown>));
 }

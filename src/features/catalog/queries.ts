@@ -22,6 +22,14 @@ export const useFeaturedServices = (comunaId: string | null = null, enabled = tr
     enabled,
   });
 
+/** Búsqueda por título; espera al menos 2 letras para no listar todo. */
+export const useServiceSearch = (term: string, comunaId: string | null) =>
+  useQuery({
+    queryKey: ["service-search", term.trim().toLowerCase(), comunaId],
+    queryFn: () => api.searchServices(term, comunaId),
+    enabled: term.trim().length >= 2,
+  });
+
 export const useCategoryBySlug = (slug: string) =>
   useQuery({
     queryKey: ["category", slug],

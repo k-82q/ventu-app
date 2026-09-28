@@ -5,6 +5,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Explorar · búsqueda. El buscador de la cabecera abre `/buscar`: input con debounce
+  de 300 ms (`features/catalog/use-debounced-value.ts`, sin dependencias nuevas) y
+  `searchServices(term, comunaId?)` en `src/api/catalog.ts`, que filtra servicios
+  activos por título con `ilike` (escapa `%` y `_`) dentro de la comuna elegida. Cada
+  resultado lleva a su oficio. `getFeaturedServices` comparte el select y el mapeo;
+  su firma no cambia.
 - Explorar · selector de comuna. La comuna de la cabecera (antes «Providencia» fijo)
   abre `ComunaPickerSheet` con «Todas las comunas» y la tabla `comunas`. La elección se
   guarda con `src/lib/device-preferences` (`ventu.exploreComunaId`) vía

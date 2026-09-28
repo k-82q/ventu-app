@@ -5,6 +5,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Direcciones · «Agregar dirección» abre `cuenta/direccion-nueva`: alias, calle y
+  número, detalle y predeterminada, validados con zod (`features/account/address-schema.ts`,
+  `use-address-form.ts`). `createAddress` en `src/api/account.ts` inserta directo en
+  `addresses` (RLS `addresses_insert_own`); si la nueva es predeterminada, antes desmarca
+  la anterior (`addresses_update_own`). `useCreateAddress` invalida `["addresses"]`.
 - Agenda del maestro · «Llamar» abre el marcador con `tel:` en vez del toast.
   `MaestroVisit` suma `clientPhone`, leído de `profiles.phone` del cliente (RLS
   `profiles_select_booking_participant`) o, si falta, del «Contacto:» que el embudo

@@ -5,18 +5,18 @@
 
 import React from "react";
 import { Pressable, ScrollView, View } from "react-native";
+import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check, MapPin, Plus } from "lucide-react-native";
 import { Card, Skeleton, StatusBadge, Text } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
 import { layout, radius, space } from "@/theme/tokens";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { useToast } from "@/theme/toast";
 import { useAddresses } from "@/features/catalog/queries";
 
 export default function Direcciones() {
   const c = useTheme();
-  const toast = useToast();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const addresses = useAddresses();
 
@@ -58,7 +58,7 @@ export default function Direcciones() {
         )}
 
         <Pressable
-          onPress={() => toast("Agregar dirección estará disponible pronto")}
+          onPress={() => router.push("/cuenta/direccion-nueva")}
           accessibilityRole="button"
           accessibilityLabel="Agregar dirección"
           style={({ pressed }) => ({

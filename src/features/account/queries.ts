@@ -1,10 +1,9 @@
 /**
- * Datos de la cuenta del cliente. Solo lecturas por ahora: editar
- * el perfil, direcciones y medios de pago llega con la auth real
- * (Supabase + SecureStore). Las firmas ya quedan listas para eso.
+ * Datos de la cuenta del cliente. Lecturas y alta de direcciones; editar
+ * el perfil y medios de pago llega después.
  */
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "@/api/client";
 import { getUserRoles } from "@/api/profiles";
 import { useAuth } from "@/providers/AuthProvider";
@@ -28,5 +27,15 @@ export const useUserRoles = () => {
     queryKey: ["user-roles", userId],
     queryFn: () => getUserRoles(userId as string),
     enabled: !!userId,
+  });
+};
+
+/** Alta de dirección; al terminar refresca la lista (useAddresses). */
+export const useCreateAddress = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.createAddress,
+    retry: false,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["addresses"] }),
   });
 };

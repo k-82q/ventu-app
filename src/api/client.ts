@@ -21,7 +21,8 @@ export {
 export type { FeaturedService } from "./types";
 
 // ── Cuenta (Supabase) ───────────────────────────────────────────
-export { getUserProfile, getPaymentMethods, getAddresses } from "./account";
+export { getUserProfile, getPaymentMethods, getAddresses, createAddress } from "./account";
+export type { NewAddressInput } from "./account";
 
 // ── Reservas (Supabase lecturas) ────────────────────────────────
 export {

@@ -93,6 +93,7 @@ export const maestroVisits: MaestroVisit[] = [
     slotLabel: "15:00–17:00",
     serviceName: "Filtración bajo lavaplatos",
     status: "en_route",
+    clientPhone: "+56 9 7713 2048",
   },
   {
     id: "v2",
@@ -102,6 +103,7 @@ export const maestroVisits: MaestroVisit[] = [
     slotLabel: "18:00–20:00",
     serviceName: "Cambio de flexibles",
     status: "confirmed",
+    clientPhone: "+56 9 6250 8817",
   },
 ];
 

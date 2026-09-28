@@ -5,6 +5,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Agenda del maestro · «Llamar» abre el marcador con `tel:` en vez del toast.
+  `MaestroVisit` suma `clientPhone`, leído de `profiles.phone` del cliente (RLS
+  `profiles_select_booking_participant`) o, si falta, del «Contacto:» que el embudo
+  de reserva deja en `bookings.notes`. Sin teléfono, o si el dispositivo no puede
+  llamar, se avisa con un toast.
 - OBS-31 · Catálogo nativo. Las lecturas de categorías, servicios y proveedores
   ahora consultan Supabase vía `src/api/catalog.ts` y `src/api/catalog-providers.ts`
   en lugar de mock.ts. `client.ts` reexporta el catálogo y conserva mocks para las

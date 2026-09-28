@@ -3,7 +3,7 @@
  */
 
 import React from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Linking, Pressable, ScrollView, View } from "react-native";
 import { Clock, Phone } from "lucide-react-native";
 import { Avatar, Card, Divider, SectionHeader, Skeleton, StatusBadge, Text } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
@@ -24,6 +24,16 @@ export default function Agenda() {
   const toast = useToast();
   const visits = useMaestroVisits();
   const [day, setDay] = React.useState(0);
+
+  const call = (name: string, phone: string | undefined) => {
+    if (!phone) {
+      toast(`${name} no dejó un teléfono de contacto`);
+      return;
+    }
+    Linking.openURL(`tel:${phone.replace(/[^\d+]/g, "")}`).catch(() =>
+      toast("Este dispositivo no puede hacer llamadas"),
+    );
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
@@ -105,7 +115,7 @@ export default function Agenda() {
                 </View>
                 <View style={{ flexDirection: "row", gap: space[2] }}>
                   <Pressable
-                    onPress={() => toast(`Llamar a ${v.clientName} estará disponible pronto`)}
+                    onPress={() => call(v.clientName, v.clientPhone)}
                     accessibilityRole="button"
                     accessibilityLabel={`Llamar a ${v.clientName}`}
                     style={{

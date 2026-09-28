@@ -83,6 +83,12 @@ export async function getBooking(id: string): Promise<Booking | undefined> {
   return mapBooking(data as unknown as Row);
 }
 
+/** El embudo de reserva deja el teléfono en notes como "Contacto: …". */
+function contactFromNotes(notes: unknown): string | undefined {
+  if (typeof notes !== "string") return undefined;
+  return notes.match(/Contacto:\s*(\+?[\d\s]+)/)?.[1]?.trim() || undefined;
+}
+
 export async function getMaestroVisits(): Promise<MaestroVisit[]> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Sin sesión activa.");
@@ -90,9 +96,9 @@ export async function getMaestroVisits(): Promise<MaestroVisit[]> {
   const { data, error } = await supabase
     .from("bookings")
     .select(`
-      id, scheduled_at, status,
+      id, scheduled_at, status, notes,
       services(title),
-      client:profiles!bookings_client_id_fkey(full_name),
+      client:profiles!bookings_client_id_fkey(full_name, phone),
       addresses(line)
     `)
     .eq("provider_id", user.id)
@@ -114,6 +120,7 @@ export async function getMaestroVisits(): Promise<MaestroVisit[]> {
       slotLabel: formatSlot(row.scheduled_at as string),
       serviceName: (service?.title as string) ?? "",
       status: row.status === "in_progress" ? "en_route" as const : "confirmed" as const,
+      clientPhone: (client?.phone as string | null) || contactFromNotes(row.notes),
     };
   });
 }

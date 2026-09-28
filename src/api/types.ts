@@ -98,6 +98,8 @@ export interface MaestroVisit {
   slotLabel: string;
   serviceName: string;
   status: "en_route" | "confirmed";
+  /** Teléfono de contacto del cliente (perfil o el que dejó al reservar). */
+  clientPhone?: string;
 }
 
 export interface JobRequest {

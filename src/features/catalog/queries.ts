@@ -1,8 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import * as api from "@/api/client";
 
-export const useCategories = () =>
-  useQuery({ queryKey: ["categories"], queryFn: api.getCategories });
+/** `enabled` en false mientras se lee la comuna guardada, para no pedir dos veces. */
+export const useCategories = (comunaId: string | null = null, enabled = true) =>
+  useQuery({
+    queryKey: ["categories", comunaId],
+    queryFn: () => api.getCategories(comunaId),
+    enabled,
+  });
 
 export const useServicesByCategory = (categoryId: string) =>
   useQuery({
@@ -10,8 +15,12 @@ export const useServicesByCategory = (categoryId: string) =>
     queryFn: () => api.getServicesByCategory(categoryId),
   });
 
-export const useFeaturedServices = () =>
-  useQuery({ queryKey: ["featured-services"], queryFn: api.getFeaturedServices });
+export const useFeaturedServices = (comunaId: string | null = null, enabled = true) =>
+  useQuery({
+    queryKey: ["featured-services", comunaId],
+    queryFn: () => api.getFeaturedServices(comunaId),
+    enabled,
+  });
 
 export const useCategoryBySlug = (slug: string) =>
   useQuery({

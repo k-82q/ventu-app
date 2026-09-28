@@ -5,6 +5,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Explorar · selector de comuna. La comuna de la cabecera (antes «Providencia» fijo)
+  abre `ComunaPickerSheet` con «Todas las comunas» y la tabla `comunas`. La elección se
+  guarda con `src/lib/device-preferences` (`ventu.exploreComunaId`) vía
+  `features/catalog/comuna.ts`; si el almacén falla vale para la sesión y se avisa.
+  `getCategories` y `getFeaturedServices` aceptan `comunaId` opcional y acotan a los
+  maestros con `provider_profiles.comuna_id` igual (`src/api/comunas.ts`); sin él
+  devuelven todo, como antes. Tipo nuevo `Comuna` en `types.ts`.
 - Direcciones · «Agregar dirección» abre `cuenta/direccion-nueva`: alias, calle y
   número, detalle y predeterminada, validados con zod (`features/account/address-schema.ts`,
   `use-address-form.ts`). `createAddress` en `src/api/account.ts` inserta directo en

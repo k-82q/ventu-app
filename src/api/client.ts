@@ -18,6 +18,7 @@ export {
   getProviderProfile,
   getProvidersByCategory,
 } from "./catalog-providers";
+export { getComunas } from "./comunas";
 export type { FeaturedService } from "./types";
 
 // ── Cuenta (Supabase) ───────────────────────────────────────────

@@ -17,12 +17,14 @@ import { ExploreHeader } from "@/components/ExploreHeader";
 import { NextVisitCard } from "@/components/NextVisitCard";
 import { CategoryTile } from "@/components/CategoryTile";
 import { useCategories, useFeaturedServices } from "@/features/catalog/queries";
+import { useSelectedComuna } from "@/features/catalog/comuna";
 import { useBookings } from "@/features/booking/queries";
 import { useNotifications, useUserProfile } from "@/features/account/queries";
 
 export default function Explorar() {
   const c = useTheme();
-  const categories = useCategories();
+  const comuna = useSelectedComuna();
+  const categories = useCategories(comuna.id, comuna.ready);
   const bookings = useBookings();
   const profile = useUserProfile();
   const feed = useNotifications();
@@ -62,7 +64,7 @@ export default function Explorar() {
         </View>
 
         {/* Servicios frecuentes — mezcla de oficios, sin repetir títulos */}
-        <FeaturedServices />
+        <FeaturedServices comunaId={comuna.id} ready={comuna.ready} />
 
         <Text variant="caption" tone="muted">
           Pago con Webpay retenido en custodia hasta tu firma de conformidad.
@@ -72,14 +74,18 @@ export default function Explorar() {
   );
 }
 
-function FeaturedServices() {
+function FeaturedServices({ comunaId, ready }: { comunaId: string | null; ready: boolean }) {
   const router = useRouter();
-  const featured = useFeaturedServices();
+  const featured = useFeaturedServices(comunaId, ready);
   return (
     <View style={{ gap: space[3] }}>
       <SectionHeader title="Servicios frecuentes" />
       {featured.isPending ? (
         <Skeleton w="100%" h={150} />
+      ) : featured.data?.length === 0 ? (
+        <Text variant="bodySm" tone="muted">
+          Aún no hay maestros en esta comuna. Prueba con «Todas las comunas».
+        </Text>
       ) : (
         <ScrollView
           horizontal

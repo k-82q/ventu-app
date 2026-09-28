@@ -1,5 +1,5 @@
 /**
- * Cabecera de Explorar: saludo, comuna (con cambio pendiente), campana
+ * Cabecera de Explorar: saludo, comuna elegida (abre el selector), campana
  * de notificaciones con punto de no-leído, y la entrada a búsqueda.
  */
 
@@ -12,6 +12,8 @@ import { Text } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
 import { useToast } from "@/theme/toast";
 import { layout, radius, space } from "@/theme/tokens";
+import { ComunaPickerSheet } from "@/components/ComunaPickerSheet";
+import { useSelectedComuna } from "@/features/catalog/comuna";
 
 export function ExploreHeader({ firstName, unread }: { firstName: string | undefined; unread: boolean }) {
   const c = useTheme();
@@ -35,16 +37,7 @@ export function ExploreHeader({ firstName, unread }: { firstName: string | undef
           <Text variant="bodySm" tone="muted">
             {firstName ? `Hola, ${firstName}` : "Hola"}
           </Text>
-          <Pressable
-            onPress={() => toast("Cambiar comuna estará disponible pronto")}
-            accessibilityRole="button"
-            accessibilityLabel="Cambiar comuna, actual Providencia"
-            style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 30 }}
-          >
-            <MapPin size={20} color={c.primary} strokeWidth={2.5} />
-            <Text variant="headline" style={{ fontSize: 24 }}>Providencia</Text>
-            <ChevronDown size={18} color={c.mutedForeground} strokeWidth={2} />
-          </Pressable>
+          <ComunaButton />
         </View>
         <NotificationBell unread={unread} />
       </View>
@@ -69,6 +62,30 @@ export function ExploreHeader({ firstName, unread }: { firstName: string | undef
         <Text variant="body" tone="muted">Buscar gasfitería, SEC, cerrajería</Text>
       </Pressable>
     </View>
+  );
+}
+
+/** Comuna actual en grande; al tocarla abre el selector. */
+function ComunaButton() {
+  const c = useTheme();
+  const comuna = useSelectedComuna();
+  const [open, setOpen] = React.useState(false);
+  const label = comuna.id ? (comuna.name ?? "Tu comuna") : "Todas las comunas";
+
+  return (
+    <>
+      <Pressable
+        onPress={() => setOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`Cambiar comuna, actual ${label}`}
+        style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 30 }}
+      >
+        <MapPin size={20} color={c.primary} strokeWidth={2.5} />
+        <Text variant="headline" style={{ fontSize: 24, flexShrink: 1 }} numberOfLines={1}>{label}</Text>
+        <ChevronDown size={18} color={c.mutedForeground} strokeWidth={2} />
+      </Pressable>
+      <ComunaPickerSheet visible={open} selectedId={comuna.id} onClose={() => setOpen(false)} />
+    </>
   );
 }
 

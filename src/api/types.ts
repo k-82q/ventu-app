@@ -33,6 +33,11 @@ export type ConfirmationStatus =
   | "expired"
   | "blocked_by_case";
 
+export interface Comuna {
+  id: string;
+  name: string;
+}
+
 export interface Category {
   id: string;
   slug: string;

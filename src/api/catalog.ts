@@ -1,17 +1,24 @@
 /**
  * Catálogo — categorías y servicios desde Supabase.
  * RLS: authenticated puede SELECT catálogo completo.
+ * `comunaId` opcional acota a los maestros que atienden esa comuna;
+ * sin él (o null) se devuelve todo el catálogo.
  */
 
 import { supabase } from "@/lib/supabase";
+import { providerIdsInComuna } from "./comunas";
 import type { Category, FeaturedService, Service } from "./types";
 
 // ── Categorías ────────────────────────────────────────────────
 
-export async function getCategories(): Promise<Category[]> {
+export async function getCategories(comunaId?: string | null): Promise<Category[]> {
+  const providerIds = comunaId ? await providerIdsInComuna(comunaId) : null;
+  let svcQuery = supabase.from("services").select("category_id, provider_id").eq("is_active", true);
+  if (providerIds) svcQuery = svcQuery.in("provider_id", providerIds);
+
   const [catRes, svcRes] = await Promise.all([
     supabase.from("categories").select("id, slug, name, icon").eq("is_active", true).order("name"),
-    supabase.from("services").select("category_id, provider_id").eq("is_active", true),
+    svcQuery,
   ]);
   if (catRes.error) throw new Error(`Categorías: ${catRes.error.message}`);
   if (svcRes.error) throw new Error(`Servicios: ${svcRes.error.message}`);
@@ -85,14 +92,20 @@ export async function getServicesByCategory(
   return (data ?? []).map(mapService);
 }
 
-export async function getFeaturedServices(): Promise<FeaturedService[]> {
-  const { data, error } = await supabase
+export async function getFeaturedServices(
+  comunaId?: string | null,
+): Promise<FeaturedService[]> {
+  const providerIds = comunaId ? await providerIdsInComuna(comunaId) : null;
+  if (providerIds?.length === 0) return [];
+
+  let query = supabase
     .from("services")
     .select(
       "id, category_id, title, warranty_months, price_clp, categories!inner(icon, slug)",
     )
-    .eq("is_active", true)
-    .limit(4);
+    .eq("is_active", true);
+  if (providerIds) query = query.in("provider_id", providerIds);
+  const { data, error } = await query.limit(4);
   if (error) throw new Error(`Servicios destacados: ${error.message}`);
 
   return (data ?? []).map((s) => {

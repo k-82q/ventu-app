@@ -104,11 +104,16 @@ for (const [code, status] of [
   ["BOOKING_FORBIDDEN", 403],
   ["INVALID_TRANSITION", 409],
   ["BOOKING_STATE_CONFLICT", 409],
-  ["unexpected database failure", 500],
+  ["BOOKING_IDEMPOTENCY_MISMATCH", 409],
 ] as const) {
-  Deno.test(`maps ${code} to HTTP ${status}`, async () => {
+  Deno.test(`maps PostgREST ${code} to HTTP ${status}`, async () => {
     const handler = createBookingTransitionHandler({
-      ...deps(() => Promise.reject(new Error(code))),
+      ...deps(() => Promise.reject({
+        message: code,
+        code: "P0001",
+        details: "internal database details",
+        hint: "internal database hint",
+      })),
     });
     const response = await handler(request({
       bookingId: BOOKING_ID,
@@ -120,3 +125,32 @@ for (const [code, status] of [
     assert(body.ok === false);
   });
 }
+
+Deno.test("maps an unknown PostgREST error to a sanitized HTTP 500", async () => {
+  const handler = createBookingTransitionHandler({
+    ...deps(() => Promise.reject({
+      message: "sensitive SQL failure",
+      code: "XX000",
+      details: "private relation details",
+      hint: "private database hint",
+    })),
+  });
+  const response = await handler(request({
+    bookingId: BOOKING_ID,
+    expectedStatus: "requested",
+    to: "accepted",
+  }));
+  const body = await response.json();
+
+  assertEquals(response.status, 500);
+  assertEquals(body, {
+    ok: false,
+    error: {
+      code: "TRANSITION_FAILED",
+      message: "No se pudo actualizar la reserva.",
+    },
+  });
+  assertEquals(JSON.stringify(body).includes("sensitive SQL failure"), false);
+  assertEquals(JSON.stringify(body).includes("private relation details"), false);
+  assertEquals(JSON.stringify(body).includes("private database hint"), false);
+});

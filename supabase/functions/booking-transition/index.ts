@@ -93,7 +93,12 @@ async function verifyActor(request: Request): Promise<string | null> {
 }
 
 function rpcMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === "object" && "message" in error) {
+    const message = (error as { message?: unknown }).message;
+    if (typeof message === "string") return message;
+  }
+  return String(error);
 }
 
 function mapRpcError(error: unknown): { status: number; code: string; message: string } {

@@ -23,3 +23,9 @@ Task 4: `npm run lint` completed with 11 pre-existing max-lines warnings and 0 e
 Task 5: `make verify` could not run because `make`/bash are unavailable. Equivalent `npm run lint`, `npx tsc --noEmit`, Deno Edge tests, PowerShell limits check, and `git diff --check` were run directly.
 
 Final: fix identity-field bypass — added a failing snake_case payload test, rejected `actor_id`/`p_actor_id`/related variants, then Deno suite passed 9/9.
+
+Final review: self-review (no subagent tool) — reviewed the complete origin/master...HEAD flow and fixed the only confirmed diff-check finding. No Critical or Important findings remain. DB runtime remains unverified because Supabase CLI/Docker are unavailable.
+
+Corrective review: reproduced the Supabase/PostgREST plain-object error shape, then updated the shared extractor; all five known RPC codes now map to their controlled HTTP status and unknown errors remain sanitized. Deno Edge tests pass 10/10.
+
+Corrective review: moved every fixture-writing transition in the pgTAP suite to autocommit dblink sessions. The pgTAP transaction now only reads fixture tables (apart from the intentionally denied grant check), so the external cleanup does not wait on row locks held by that transaction; the two-connection race remains unchanged. This DB behavior is implemented but could not be executed locally because Supabase CLI, Docker, and psql are unavailable.

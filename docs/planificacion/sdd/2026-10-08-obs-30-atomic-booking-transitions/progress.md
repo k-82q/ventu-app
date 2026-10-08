@@ -1,0 +1,13 @@
+# SDD ledger — plan: docs/planificacion/plans/2026-10-08-obs-30-atomic-booking-transitions.md
+
+Setup: Native execution selected; the helper scripts could not run because `/bin/bash` is unavailable on this Windows host. The ledger is maintained manually with the same task and verification contract.
+
+Pre-flight shared interfaces:
+- Task 1 → Task 3: Edge Function forwards `{ bookingId, expectedStatus, to, actorId, idempotencyKey }` to the RPC; migration must expose the exact five-argument signature and stable error codes.
+- Task 2 → Task 3: pgTAP calls the five-argument RPC and asserts service-role-only grants, CAS, event, idempotency, and concurrency behavior; migration must satisfy those assertions.
+- Task 3 → Task 4: RPC/Edge returns the updated booking result while mobile only relies on `id` for cache invalidation; no client-side actor or status read is introduced.
+- Task 4 → Task 5: final verification and changelog cover all changed callers and test commands.
+
+Ruling: use manual ledger/task execution because the prescribed shell scripts require `/bin/bash`, which is absent; the repository's PowerShell and Deno tooling remain available.
+
+Task 1: RED `deno test --node-modules-dir=manual --allow-env --allow-net supabase/functions/tests/booking-transition.test.ts` first failed because the handler module was absent; after implementation, the same command passed 8/8.

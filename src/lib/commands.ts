@@ -6,6 +6,7 @@
 
 import { FunctionsHttpError } from "@supabase/supabase-js";
 import { supabase } from "./supabase";
+import type { BookingStatus } from "@/api/types";
 
 type Envelope<T> = { ok: true; data: T } | { ok: false; error: { code: string; message: string } };
 
@@ -18,7 +19,8 @@ export type Commands = {
   };
   "booking-transition": {
     bookingId: string;
-    to: "accepted" | "rejected" | "in_progress" | "completion_requested" | "completed" | "cancelled";
+    expectedStatus: BookingStatus;
+    to: BookingStatus;
   };
 };
 

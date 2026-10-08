@@ -5,6 +5,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-30 · Comando canónico `booking-transition` con contrato `{ bookingId,
+  expectedStatus, to }`, actor derivado del JWT, RPC restringido a `service_role`,
+  CAS atómico por estado esperado, matriz explícita cliente/proveedor y un único
+  `booking_events` por transición exitosa. Conflictos y transiciones inválidas
+  llegan como 409 sin mutaciones parciales; incluye Edge Function, migración SQL y
+  pruebas Deno/pgTAP de autorización, idempotencia y concurrencia.
 - OBS-31 · Catálogo nativo. Las lecturas de categorías, servicios y proveedores
   ahora consultan Supabase vía `src/api/catalog.ts` y `src/api/catalog-providers.ts`
   en lugar de mock.ts. `client.ts` reexporta el catálogo y conserva mocks para las

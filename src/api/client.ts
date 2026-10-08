@@ -4,7 +4,7 @@
 
 import { supabase } from "@/lib/supabase";
 import { invokeCommand } from "@/lib/commands";
-import type { Booking, Earnings } from "./types";
+import type { Booking, BookingStatus, Earnings } from "./types";
 
 // ── Catálogo (Supabase) ─────────────────────────────────────────
 export {
@@ -97,11 +97,13 @@ export async function createBooking(input: CreateBookingInput): Promise<Booking>
 
 export interface ConfirmCompletionInput {
   bookingId: string;
+  expectedStatus: BookingStatus;
 }
 
 export async function confirmCompletion(input: ConfirmCompletionInput): Promise<Booking> {
   const result = await invokeCommand("booking-transition", {
     bookingId: input.bookingId,
+    expectedStatus: input.expectedStatus,
     to: "completed",
   });
   return result as unknown as Booking;
@@ -109,10 +111,12 @@ export async function confirmCompletion(input: ConfirmCompletionInput): Promise<
 
 export async function respondJobRequest(input: {
   requestId: string;
+  expectedStatus: BookingStatus;
   action: "accept" | "reject";
 }): Promise<void> {
   await invokeCommand("booking-transition", {
     bookingId: input.requestId,
+    expectedStatus: input.expectedStatus,
     to: input.action === "accept" ? "accepted" : "rejected",
   });
 }

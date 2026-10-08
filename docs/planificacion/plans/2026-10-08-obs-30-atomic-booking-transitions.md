@@ -142,4 +142,3 @@
 - [ ] **Step 3: Run `git diff --check` and inspect `git status --short --branch`.**
 - [ ] **Step 4: Execute `revisión de código` against the complete uncommitted diff and fix every Must fix finding before reporting.**
 - [ ] **Step 5: Perform a final requirement checklist** covering files, migration, Edge Function, contract, actor matrix, CAS, HTTP 409 mapping, concurrency winner, booking events, tests, environment limits, WEB compatibility, diff check, and status. Do not merge or push.
-

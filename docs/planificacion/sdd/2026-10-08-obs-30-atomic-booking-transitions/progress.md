@@ -11,3 +11,9 @@ Pre-flight shared interfaces:
 Ruling: use manual ledger/task execution because the prescribed shell scripts require `/bin/bash`, which is absent; the repository's PowerShell and Deno tooling remain available.
 
 Task 1: RED `deno test --node-modules-dir=manual --allow-env --allow-net supabase/functions/tests/booking-transition.test.ts` first failed because the handler module was absent; after implementation, the same command passed 8/8.
+
+Task 2: `supabase test db` could not run because the Supabase CLI is not installed. The pgTAP suite is committed with fixtures created and committed through a separate dblink setup session before the two race connections.
+
+Task 3: Ruling: exclude `supabase/` from the Expo `tsconfig` and typecheck Edge/Deno files with Deno — the existing TypeScript project has no Deno globals/import resolution, so including Edge Functions made the app typecheck fail for toolchain reasons rather than product types; cost if wrong: CI must run the separate Deno test/typecheck command.
+
+Task 3: migration and pgTAP/dblink suite implemented. DB execution remains unavailable because `supabase` is not installed and Docker is not running; Deno Edge tests pass 8/8 and Expo typecheck passes.

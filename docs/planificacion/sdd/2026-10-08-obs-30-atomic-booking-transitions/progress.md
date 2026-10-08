@@ -17,3 +17,9 @@ Task 2: `supabase test db` could not run because the Supabase CLI is not install
 Task 3: Ruling: exclude `supabase/` from the Expo `tsconfig` and typecheck Edge/Deno files with Deno — the existing TypeScript project has no Deno globals/import resolution, so including Edge Functions made the app typecheck fail for toolchain reasons rather than product types; cost if wrong: CI must run the separate Deno test/typecheck command.
 
 Task 3: migration and pgTAP/dblink suite implemented. DB execution remains unavailable because `supabase` is not installed and Docker is not running; Deno Edge tests pass 8/8 and Expo typecheck passes.
+
+Task 4: `npm run lint` completed with 11 pre-existing max-lines warnings and 0 errors; `npx tsc --noEmit` passed. All mobile transition callers now pass observed `expectedStatus`.
+
+Task 5: `make verify` could not run because `make`/bash are unavailable. Equivalent `npm run lint`, `npx tsc --noEmit`, Deno Edge tests, PowerShell limits check, and `git diff --check` were run directly.
+
+Final: fix identity-field bypass — added a failing snake_case payload test, rejected `actor_id`/`p_actor_id`/related variants, then Deno suite passed 9/9.

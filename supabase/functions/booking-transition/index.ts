@@ -40,7 +40,10 @@ const STATUSES = new Set<BookingStatus>([
   "rejected",
   "cancelled",
 ]);
-const IDENTITY_FIELDS = ["actorId", "userId", "providerId", "roles"];
+const IDENTITY_FIELDS = [
+  "actorId", "actor_id", "p_actor_id", "userId", "user_id",
+  "providerId", "provider_id", "roles", "role",
+];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, idempotency-key",

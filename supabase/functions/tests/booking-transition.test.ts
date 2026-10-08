@@ -73,6 +73,17 @@ Deno.test("rejects client-supplied identity fields", async () => {
   assertEquals(called, false);
 });
 
+Deno.test("rejects snake-case identity fields too", async () => {
+  const handler = createBookingTransitionHandler(deps());
+  const response = await handler(request({
+    bookingId: BOOKING_ID,
+    expectedStatus: "requested",
+    to: "accepted",
+    actor_id: "attacker",
+  }));
+  assertEquals(response.status, 400);
+});
+
 Deno.test("returns 401 when the JWT does not identify an actor", async () => {
   const handler = createBookingTransitionHandler({
     verifyActor: () => Promise.resolve(null),

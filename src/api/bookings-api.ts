@@ -126,7 +126,7 @@ export async function getJobRequests(): Promise<JobRequest[]> {
   const { data, error } = await supabase
     .from("bookings")
     .select(`
-      id, scheduled_at, amount_clp, created_at,
+      id, status, scheduled_at, amount_clp, created_at,
       services(title),
       client:profiles!bookings_client_id_fkey(full_name),
       addresses(line, comunas(name))
@@ -145,6 +145,7 @@ export async function getJobRequests(): Promise<JobRequest[]> {
     const addrComuna = addr?.comunas as Row | null;
     return {
       id: row.id as string,
+      status: row.status as BookingStatus,
       clientInitials: toInitials(clientName),
       clientName,
       comuna: (addrComuna?.name as string) ?? "",

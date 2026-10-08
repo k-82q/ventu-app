@@ -43,7 +43,7 @@ export default function ReservaDetalle() {
 
   const onSign = () => {
     if (!b || confirm.isPending) return;
-    confirm.mutate({ bookingId: b.id }, { onSuccess: () => setSheet(false) });
+    confirm.mutate({ bookingId: b.id, expectedStatus: b.status }, { onSuccess: () => setSheet(false) });
   };
 
   return (

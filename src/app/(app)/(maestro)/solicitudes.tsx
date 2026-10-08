@@ -58,7 +58,7 @@ export default function Solicitudes() {
               </View>
               <View style={{ flexDirection: "row", gap: space[2] }}>
                 <Pressable
-                  onPress={() => respond.mutate({ requestId: s.id, action: "reject" })}
+                  onPress={() => respond.mutate({ requestId: s.id, expectedStatus: s.status, action: "reject" })}
                   disabled={respond.isPending}
                   accessibilityRole="button"
                   style={{
@@ -75,7 +75,7 @@ export default function Solicitudes() {
                   <Text variant="bodySm" style={{ fontFamily: "Inter-Bold" }}>Rechazar</Text>
                 </Pressable>
                 <Pressable
-                  onPress={() => respond.mutate({ requestId: s.id, action: "accept" })}
+                  onPress={() => respond.mutate({ requestId: s.id, expectedStatus: s.status, action: "accept" })}
                   disabled={respond.isPending}
                   accessibilityRole="button"
                   style={({ pressed }) => ({

@@ -108,6 +108,7 @@ export const maestroVisits: MaestroVisit[] = [
 export const jobRequests: JobRequest[] = [
   {
     id: "r1",
+    status: "requested",
     clientInitials: "CV",
     clientName: "Carla Venegas",
     comuna: "Providencia",
@@ -118,6 +119,7 @@ export const jobRequests: JobRequest[] = [
   },
   {
     id: "r2",
+    status: "requested",
     clientInitials: "AT",
     clientName: "Andrés Torres",
     comuna: "Ñuñoa",
@@ -128,6 +130,7 @@ export const jobRequests: JobRequest[] = [
   },
   {
     id: "r3",
+    status: "requested",
     clientInitials: "LM",
     clientName: "Lorena Miranda",
     comuna: "Las Condes",

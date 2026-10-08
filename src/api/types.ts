@@ -102,6 +102,7 @@ export interface MaestroVisit {
 
 export interface JobRequest {
   id: string;
+  status: BookingStatus;
   clientInitials: string;
   clientName: string;
   comuna: string;

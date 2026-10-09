@@ -4,6 +4,7 @@
  */
 
 import { supabase } from "@/lib/supabase";
+import { getNextSlot } from "./availability-api";
 import type { Provider, ProviderProfile, Review } from "./types";
 
 type Row = Record<string, unknown>;
@@ -15,27 +16,6 @@ const abbreviateName = (full: string): string => {
   const parts = full.split(" ");
   return parts.length < 2 ? full : `${parts[0][0]}. ${parts[parts.length - 1]}`;
 };
-
-const DAYS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"] as const;
-
-function computeNextSlot(rows: Row[]): Provider["nextSlot"] {
-  if (!rows.length) return { label: "Sin disponibilidad", today: false };
-  const now = new Date();
-  const d = now.getDay();
-  const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-  let best: { gap: number; t: string; wd: number } | undefined;
-  for (const r of rows) {
-    let gap = ((r.weekday as number) - d + 7) % 7;
-    const t = (r.start_time as string).slice(0, 5);
-    if (gap === 0 && t <= hhmm) gap = 7;
-    if (!best || gap < best.gap || (gap === best.gap && t < best.t))
-      best = { gap, t, wd: r.weekday as number };
-  }
-  if (!best) return { label: "Sin disponibilidad", today: false };
-  if (best.gap === 0) return { label: `Hoy ${best.t}`, today: true };
-  if (best.gap === 1) return { label: `Mañana ${best.t}`, today: false };
-  return { label: `${DAYS[best.wd]} ${best.t}`, today: false };
-}
 
 function credLabel(creds: Row[] | null): string | undefined {
   const c = (creds ?? []).find((x) => x.status === "verified");
@@ -64,7 +44,7 @@ function toProvider(
 
 function buildProfileDetail(
   p: Row, pp: Row, creds: Row[] | null,
-  svcs: Row[], revData: Row[], availData: Row[],
+  svcs: Row[], revData: Row[], nextSlot: Provider["nextSlot"],
 ): ProviderProfile {
   const label = credLabel(creds);
   const verified = (creds ?? []).find((c) => c.status === "verified") as Row | undefined;
@@ -88,7 +68,7 @@ function buildProfileDetail(
     trade: (pp.trade as string) ?? "", comuna: (comuna?.name as string) ?? "",
     rating: Number(pp.avg_rating ?? 0), reviewCount: (pp.rating_count as number) ?? 0,
     credential: label, visitPriceClp: minPrice,
-    nextSlot: computeNextSlot(availData),
+    nextSlot,
     credentialNote,
     stats: {
       services: (pp.completed_count as number) ?? 0,
@@ -118,40 +98,31 @@ export async function getProvidersByCategory(slug: string): Promise<Provider[]> 
   if (!cat) return [];
 
   const { data: svcs, error: svcErr } = await supabase
-    .from("services").select("provider_id, price_clp")
+    .from("services").select("id, provider_id, price_clp")
     .eq("category_id", cat.id).eq("is_active", true);
   if (svcErr) throw new Error(`Servicios: ${svcErr.message}`);
   if (!svcs?.length) return [];
 
-  const minPrices = new Map<string, number>();
+  const minServices = new Map<string, { id: string; price: number }>();
   for (const s of svcs) {
     const price = Number(s.price_clp);
-    const cur = minPrices.get(s.provider_id as string);
-    if (cur === undefined || price < cur) minPrices.set(s.provider_id as string, price);
+    const providerId = s.provider_id as string;
+    const cur = minServices.get(providerId);
+    if (!cur || price < cur.price) minServices.set(providerId, { id: s.id as string, price });
   }
-  const ids = [...minPrices.keys()];
+  const ids = [...minServices.keys()];
 
-  const [profRes, availRes] = await Promise.all([
-    supabase.from("profiles").select(PROF_SEL).in("id", ids),
-    supabase.from("availability").select("provider_id, weekday, start_time").in("provider_id", ids),
-  ]);
+  const profRes = await supabase.from("profiles").select(PROF_SEL).in("id", ids);
   if (profRes.error) throw new Error(`Proveedores: ${profRes.error.message}`);
-  if (availRes.error) throw new Error(`Disponibilidad: ${availRes.error.message}`);
-
-  const avail = new Map<string, { weekday: number; start_time: string }[]>();
-  for (const a of availRes.data ?? []) {
-    const pid = a.provider_id as string;
-    if (!avail.has(pid)) avail.set(pid, []);
-    avail.get(pid)!.push({ weekday: a.weekday as number, start_time: a.start_time as string });
-  }
-  return (profRes.data ?? []).map((p) => {
+  return Promise.all((profRes.data ?? []).map(async (p) => {
     const pid = p.id as string;
     const pp = p.provider_profiles as unknown as Row;
+    const service = minServices.get(pid)!;
     return toProvider(
-      p, pp, minPrices.get(pid) ?? 0,
-      computeNextSlot(avail.get(pid) ?? []), p.provider_credentials as Row[],
+      p, pp, service.price,
+      await getNextSlot(pid, service.id), p.provider_credentials as Row[],
     );
-  });
+  }));
 }
 
 export async function getProvider(id: string): Promise<Provider | undefined> {
@@ -160,19 +131,16 @@ export async function getProvider(id: string): Promise<Provider | undefined> {
   if (error) throw new Error(`Proveedor: ${error.message}`);
   if (!p) return undefined;
 
-  const [svcRes, availRes] = await Promise.all([
-    supabase.from("services").select("price_clp")
-      .eq("provider_id", id).eq("is_active", true).order("price_clp").limit(1),
-    supabase.from("availability").select("weekday, start_time").eq("provider_id", id),
-  ]);
+  const svcRes = await supabase.from("services").select("id, price_clp")
+    .eq("provider_id", id).eq("is_active", true).order("price_clp").limit(1);
   if (svcRes.error) throw new Error(`Servicios: ${svcRes.error.message}`);
-  if (availRes.error) throw new Error(`Disponibilidad: ${availRes.error.message}`);
 
   const pp = p.provider_profiles as unknown as Row;
-  const minPrice = svcRes.data?.[0] ? Number(svcRes.data[0].price_clp) : 0;
+  const service = svcRes.data?.[0];
   return toProvider(
-    p, pp, minPrice,
-    computeNextSlot(availRes.data ?? []), p.provider_credentials as Row[],
+    p, pp, service ? Number(service.price_clp) : 0,
+    service ? await getNextSlot(id, service.id) : { label: "Sin disponibilidad", today: false },
+    p.provider_credentials as Row[],
   );
 }
 
@@ -184,19 +152,21 @@ export async function getProviderProfile(
   if (error) throw new Error(`Perfil proveedor: ${error.message}`);
   if (!p) return undefined;
 
-  const [svcRes, revRes, availRes] = await Promise.all([
-    supabase.from("services").select("title, price_clp, warranty_months")
+  const [svcRes, revRes] = await Promise.all([
+    supabase.from("services").select("id, title, price_clp, warranty_months")
       .eq("provider_id", id).eq("is_active", true).order("price_clp"),
     supabase.from("reviews").select("rating, comment, created_at, profiles!client_id(full_name)")
       .eq("provider_id", id).order("created_at", { ascending: false }).limit(5),
-    supabase.from("availability").select("weekday, start_time").eq("provider_id", id),
   ]);
   if (svcRes.error) throw new Error(`Servicios: ${svcRes.error.message}`);
   if (revRes.error) throw new Error(`Reseñas: ${revRes.error.message}`);
-  if (availRes.error) throw new Error(`Disponibilidad: ${availRes.error.message}`);
+  const firstService = svcRes.data?.[0];
 
   return buildProfileDetail(
     p, p.provider_profiles as unknown as Row, p.provider_credentials as Row[],
-    svcRes.data ?? [], revRes.data ?? [], availRes.data ?? [],
+    svcRes.data ?? [], revRes.data ?? [],
+    firstService
+      ? await getNextSlot(id, firstService.id)
+      : { label: "Sin disponibilidad", today: false },
   );
 }

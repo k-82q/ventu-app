@@ -1,0 +1,82 @@
+import { supabase } from "@/lib/supabase";
+import type { Provider, ResolvedTimeSlot } from "./types";
+
+type SlotRow = {
+  starts_at: string;
+  ends_at: string;
+  provider_timezone: string;
+  local_date: string;
+  local_weekday: number;
+  local_start: string;
+  local_end: string;
+  duration_minutes: number;
+  status: "available" | "blocked";
+  reason: "available" | "booked";
+};
+
+const DAYS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"] as const;
+
+function slotRange() {
+  const from = new Date();
+  const to = new Date(from.getTime() + 14 * 24 * 60 * 60 * 1000);
+  return { from: from.toISOString(), to: to.toISOString() };
+}
+
+function mapSlot(row: SlotRow, serviceId: string): ResolvedTimeSlot {
+  const start = row.local_start.slice(0, 5);
+  const end = row.local_end.slice(0, 5);
+  return {
+    id: row.starts_at,
+    label: `${DAYS[row.local_weekday]} ${start} - ${end}`,
+    serviceId,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
+    timezone: row.provider_timezone,
+    localDate: row.local_date,
+    available: row.status === "available",
+  };
+}
+
+async function fetchSlots(providerId: string, serviceId: string): Promise<ResolvedTimeSlot[]> {
+  const range = slotRange();
+  const { data, error } = await supabase.rpc("get_provider_slots", {
+    p_provider_id: providerId,
+    p_service_id: serviceId,
+    p_from: range.from,
+    p_to: range.to,
+  });
+  if (error) throw new Error(`Disponibilidad: ${error.message}`);
+  return (data ?? []).map((row: unknown) => mapSlot(row as SlotRow, serviceId));
+}
+
+export async function getSlots(providerId: string): Promise<ResolvedTimeSlot[]> {
+  const { data: service, error } = await supabase
+    .from("services")
+    .select("id")
+    .eq("provider_id", providerId)
+    .eq("is_active", true)
+    .order("price_clp")
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(`Servicio: ${error.message}`);
+  if (!service) return [];
+  return (await fetchSlots(providerId, service.id)).filter((slot) => slot.available);
+}
+
+export async function getNextSlot(
+  providerId: string,
+  serviceId: string,
+): Promise<Provider["nextSlot"]> {
+  const slot = (await fetchSlots(providerId, serviceId)).find((item) => item.available);
+  if (!slot) return { label: "Sin disponibilidad", today: false };
+
+  const localDate = new Intl.DateTimeFormat("en-CA", {
+    timeZone: slot.timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const label = slot.label.replace(/ - .+$/, "");
+  const today = slot.localDate === localDate;
+  return { label: today ? `Hoy ${label.slice(4)}` : label, today };
+}

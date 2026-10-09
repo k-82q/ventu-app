@@ -11,19 +11,20 @@ import type {
   JobRequest,
   MaestroVisit,
   PaymentStatus,
-  TimeSlot,
 } from "./types";
 
 type Row = Record<string, unknown>;
 
-const DAYS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"] as const;
+const DEFAULT_TIMEZONE = "America/Santiago";
 
-function formatSlot(scheduledAt: string): string {
-  const d = new Date(scheduledAt);
-  const day = DAYS[d.getDay()];
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mm = String(d.getMinutes()).padStart(2, "0");
-  return `${day} ${hh}:${mm}`;
+function formatSlot(scheduledAt: string, timezone: string): string {
+  return new Intl.DateTimeFormat("es-CL", {
+    timeZone: timezone,
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(new Date(scheduledAt)).replace(".", "");
 }
 
 const toInitials = (name: string): string =>
@@ -33,7 +34,7 @@ const BOOKING_SELECT = `
   id, provider_id, scheduled_at, status, payment_status,
   confirmation_status, amount_clp, notes,
   services(title),
-  provider:profiles!bookings_provider_id_fkey(full_name, provider_profiles(trade)),
+  provider:profiles!bookings_provider_id_fkey(full_name, provider_profiles(trade, timezone)),
   addresses(line)
 `;
 
@@ -50,7 +51,10 @@ function mapBooking(r: Row): Booking {
     providerName,
     providerInitials: toInitials(providerName),
     trade: (pp?.trade as string) ?? (service?.title as string) ?? "",
-    slotLabel: formatSlot(r.scheduled_at as string),
+    slotLabel: formatSlot(
+      r.scheduled_at as string,
+      (pp?.timezone as string) ?? DEFAULT_TIMEZONE,
+    ),
     addressLine: (addr?.line as string) ?? "",
     amountClp: Number(r.amount_clp),
     status: r.status as BookingStatus,
@@ -93,6 +97,7 @@ export async function getMaestroVisits(): Promise<MaestroVisit[]> {
       id, scheduled_at, status,
       services(title),
       client:profiles!bookings_client_id_fkey(full_name),
+      provider:profiles!bookings_provider_id_fkey(provider_profiles(timezone)),
       addresses(line)
     `)
     .eq("provider_id", user.id)
@@ -106,12 +111,17 @@ export async function getMaestroVisits(): Promise<MaestroVisit[]> {
     const clientName = (client?.full_name as string) ?? "Cliente";
     const service = row.services as Row | null;
     const addr = row.addresses as Row | null;
+    const provider = row.provider as Row | null;
+    const providerProfiles = provider?.provider_profiles as Row[] | null;
     return {
       id: row.id as string,
       clientInitials: toInitials(clientName),
       clientName,
       address: (addr?.line as string) ?? "",
-      slotLabel: formatSlot(row.scheduled_at as string),
+      slotLabel: formatSlot(
+        row.scheduled_at as string,
+        (providerProfiles?.[0]?.timezone as string) ?? DEFAULT_TIMEZONE,
+      ),
       serviceName: (service?.title as string) ?? "",
       status: row.status === "in_progress" ? "en_route" as const : "confirmed" as const,
     };
@@ -129,6 +139,7 @@ export async function getJobRequests(): Promise<JobRequest[]> {
       id, status, scheduled_at, amount_clp, created_at,
       services(title),
       client:profiles!bookings_client_id_fkey(full_name),
+      provider:profiles!bookings_provider_id_fkey(provider_profiles(timezone)),
       addresses(line, comunas(name))
     `)
     .eq("provider_id", user.id)
@@ -143,6 +154,8 @@ export async function getJobRequests(): Promise<JobRequest[]> {
     const service = row.services as Row | null;
     const addr = row.addresses as Row | null;
     const addrComuna = addr?.comunas as Row | null;
+    const provider = row.provider as Row | null;
+    const providerProfiles = provider?.provider_profiles as Row[] | null;
     return {
       id: row.id as string,
       status: row.status as BookingStatus,
@@ -150,23 +163,12 @@ export async function getJobRequests(): Promise<JobRequest[]> {
       clientName,
       comuna: (addrComuna?.name as string) ?? "",
       serviceName: (service?.title as string) ?? "",
-      slotLabel: formatSlot(row.scheduled_at as string),
+      slotLabel: formatSlot(
+        row.scheduled_at as string,
+        (providerProfiles?.[0]?.timezone as string) ?? DEFAULT_TIMEZONE,
+      ),
       amountClp: Number(row.amount_clp),
       isNew: new Date(row.created_at as string).getTime() > oneDay,
     };
   });
-}
-
-export async function getSlots(providerId: string): Promise<TimeSlot[]> {
-  const { data, error } = await supabase
-    .from("availability")
-    .select("id, weekday, start_time, end_time")
-    .eq("provider_id", providerId)
-    .order("weekday")
-    .order("start_time");
-  if (error) throw new Error(`Disponibilidad: ${error.message}`);
-  return (data ?? []).map((r) => ({
-    id: r.id,
-    label: `${DAYS[r.weekday]} ${(r.start_time as string).slice(0, 5)} - ${(r.end_time as string).slice(0, 5)}`,
-  }));
 }

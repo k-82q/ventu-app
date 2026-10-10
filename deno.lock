@@ -50,6 +50,7 @@
         "npm:react-native-worklets@0.10.1",
         "npm:react-native@0.86.3",
         "npm:react@19.2.3",
+        "npm:supabase@^2.120.0",
         "npm:typescript@~6.0.3",
         "npm:zod@^4.5.4"
       ]

@@ -63,6 +63,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   expone `get_provider_slots` sin datos privados para Web/App. El móvil deja de
   convertir horarios con la zona del dispositivo; incluye preflight no destructivo,
   contrato backend y pruebas pgTAP de solapamiento, concurrencia, RLS y DST chileno.
+- OBS-51 · Tabla privada `payment_events` para deduplicar notificaciones de pago por
+  `external_event_id`, guardar solo hash hexadecimal, registrar resultado y tiempos
+  coherentes, y permitir únicamente actualizaciones de outcome desde `service_role`.
 - OBS-30 · Comando canónico `booking-transition` con contrato `{ bookingId,
   expectedStatus, to }`, actor derivado del JWT, RPC restringido a `service_role`,
   CAS atómico por estado esperado, matriz explícita cliente/proveedor y un único

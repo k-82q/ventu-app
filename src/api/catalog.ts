@@ -4,7 +4,15 @@
  */
 
 import { supabase } from "@/lib/supabase";
-import type { Category, FeaturedService, Service } from "./types";
+import type { Category, Comuna, FeaturedService, Service } from "./types";
+
+// ── Geografía ─────────────────────────────────────────────────
+
+export async function getComunas(): Promise<Comuna[]> {
+  const { data, error } = await supabase.from("comunas").select("id, name").order("name");
+  if (error) throw new Error(`Comunas: ${error.message}`);
+  return (data ?? []).map((r) => ({ id: r.id, name: r.name }));
+}
 
 // ── Categorías ────────────────────────────────────────────────
 

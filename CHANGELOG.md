@@ -5,6 +5,58 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Explorar: búsqueda de maestros por oficio/nombre/servicio
+  (`src/app/(app)/buscar.tsx`, `searchProviders`) y cambio real de comuna
+  (`ComunaPickerSheet`, `profiles.default_comuna_id`, columna que ya existía
+  sin usar). Los resultados por categoría (`category/[slug].tsx`) muestran la
+  comuna real del cliente y suman un filtro «Solo en {comuna}». Nuevo
+  `src/components/Chip.tsx` (antes vivía duplicado dentro de esa pantalla).
+- Perfil del maestro: las tres filas pendientes quedan armadas sobre tablas
+  que ya existían (`services`, `availability`, RLS `*_insert_own` ya
+  presente) más una tabla nueva para datos bancarios —
+  `src/app/(app)/maestro/{servicios,disponibilidad,datos-bancarios}.tsx`,
+  `src/api/maestro-{services,availability,bank}.ts`, migración
+  `20261009000100_provider_bank_accounts.sql`. Los datos bancarios no son
+  dato de tarjeta (R-01) ni mutación financiera (R-02): solo quedan
+  disponibles para que el equipo de pagos arme transferencias después: al
+  guardarlos se marca `provider_profiles.payout_ready = true`.
+- Fix de bloqueador descubierto al construir "cambiar comuna": la política
+  `profiles_update_own` (0003_rls.sql) subconsultaba `profiles` directo en su
+  `WITH CHECK`, lo que causaba «infinite recursion detected in policy for
+  relation profiles» (42P17) en cualquier UPDATE de un usuario sobre su
+  propio perfil — nunca se había ejercido desde que existe la política.
+  Corregido con un helper `security definer` (`own_role_flags`, mismo patrón
+  que `is_admin()`) en
+  `20261009000200_fix_profiles_update_own_recursion.sql`.
+- Fix de bloqueador descubierto al probar Explorar: el embed
+  `provider_credentials` en `catalog-providers.ts` era ambiguo (la tabla
+  tiene dos FK a `profiles`: `provider_id` y `verified_by`), así que
+  `getProvidersByCategory`/`getProvider`/`getProviderProfile` fallaban con
+  500 contra Supabase real — probablemente desde que se migró el catálogo en
+  OBS-31, nadie lo había probado contra datos reales con un maestro
+  acreditado. Corregido nombrando la columna del embed
+  (`provider_credentials!provider_id(...)`).
+- Se aplicó a la base compartida (antes solo local): la migración OBS-30
+  (`20261008100000`, ya mergeada hacía días pero nunca desplegada — sin
+  ella, iniciar ruta, marcar visita terminada, aceptar/rechazar solicitudes
+  y firmar conformidad fallaban en producción) y las dos migraciones nuevas
+  de esta entrada.
+- Agenda del maestro: «Llamar» abre el marcador nativo con el móvil del
+  cliente (RLS `profiles_select_booking_participant`, ya pensada para
+  contacto); «Iniciar ruta» y «Llegué a la visita» pasan por
+  `booking-transition` (`accepted→in_progress→completion_requested`) en vez
+  de un toast. Nuevo `src/components/VisitCard.tsx` (saca la tarjeta de
+  `agenda.tsx`) y `useStartVisit`/`useRequestVisitCompletion` en
+  `features/maestro/queries.ts`.
+- Direcciones del cliente: «Agregar dirección» abre una hoja con validación
+  zod (`addressSchema`, `useAddressForm`, mismo patrón que login/registro)
+  que inserta en `addresses` vía RLS (`addresses_insert_own`); no es
+  mutación financiera, R-02 no aplica. El cliente elige si la nueva queda
+  predeterminada (desmarca la anterior antes de insertar). Nuevo
+  `src/components/AddAddressSheet.tsx`, `src/features/catalog/address.ts`,
+  `src/features/catalog/use-address-form.ts` y `useCreateAddress`.
+- Búsqueda de maestros (`buscar.tsx`) con debounce de 300ms
+  (`useDebouncedValue`) para no consultar Supabase en cada tecla.
 - OBS-34 · Disponibilidad canónica con zona IANA, duración de servicio y snapshot
   por reserva. PostgreSQL valida ventanas semanales y bookings con exclusiones GiST
   semiabiertas y seguras frente a carreras, resuelve DST de forma determinista y

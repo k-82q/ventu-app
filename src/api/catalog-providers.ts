@@ -84,11 +84,43 @@ function buildProfileDetail(
   };
 }
 
-const PROF_SEL =
-  "id, full_name, provider_profiles!inner(trade, avg_rating, rating_count, comunas(name)), provider_credentials(kind, class_label, status)";
+const PROF_SEL = // provider_credentials tiene 2 FK a profiles: hay que nombrar la columna.
+  "id, full_name, provider_profiles!inner(trade, avg_rating, rating_count, comunas(name)), provider_credentials!provider_id(kind, class_label, status)";
 
 const PROF_DETAIL_SEL =
-  "id, full_name, provider_profiles!inner(trade, avg_rating, rating_count, years_active, completed_count, punctuality_pct, comunas(name)), provider_credentials(kind, class_label, status, verified_at)";
+  "id, full_name, provider_profiles!inner(trade, avg_rating, rating_count, years_active, completed_count, punctuality_pct, comunas(name)), provider_credentials!provider_id(kind, class_label, status, verified_at)";
+
+/** Servicio activo más barato por proveedor, a partir de filas `services`. */
+function minServiceByProvider(svcs: Row[]): Map<string, { id: string; price: number }> {
+  const minServices = new Map<string, { id: string; price: number }>();
+  for (const s of svcs) {
+    const price = Number(s.price_clp);
+    const pid = s.provider_id as string;
+    const cur = minServices.get(pid);
+    if (!cur || price < cur.price) minServices.set(pid, { id: s.id as string, price });
+  }
+  return minServices;
+}
+
+/** Perfiles + próxima franja real (OBS-34, vía RPC) de un conjunto de proveedores ya resuelto. */
+async function providersByIds(
+  ids: string[],
+  minServices: Map<string, { id: string; price: number }>,
+): Promise<Provider[]> {
+  if (!ids.length) return [];
+
+  const profRes = await supabase.from("profiles").select(PROF_SEL).in("id", ids);
+  if (profRes.error) throw new Error(`Proveedores: ${profRes.error.message}`);
+  return Promise.all((profRes.data ?? []).map(async (p) => {
+    const pid = p.id as string;
+    const pp = p.provider_profiles as unknown as Row;
+    const service = minServices.get(pid)!;
+    return toProvider(
+      p, pp, service.price,
+      await getNextSlot(pid, service.id), p.provider_credentials as Row[],
+    );
+  }));
+}
 
 export async function getProvidersByCategory(slug: string): Promise<Provider[]> {
   const { data: cat, error: catErr } = await supabase
@@ -103,26 +135,44 @@ export async function getProvidersByCategory(slug: string): Promise<Provider[]> 
   if (svcErr) throw new Error(`Servicios: ${svcErr.message}`);
   if (!svcs?.length) return [];
 
-  const minServices = new Map<string, { id: string; price: number }>();
-  for (const s of svcs) {
-    const price = Number(s.price_clp);
-    const providerId = s.provider_id as string;
-    const cur = minServices.get(providerId);
-    if (!cur || price < cur.price) minServices.set(providerId, { id: s.id as string, price });
-  }
-  const ids = [...minServices.keys()];
+  const minServices = minServiceByProvider(svcs);
+  return providersByIds([...minServices.keys()], minServices);
+}
 
-  const profRes = await supabase.from("profiles").select(PROF_SEL).in("id", ids);
-  if (profRes.error) throw new Error(`Proveedores: ${profRes.error.message}`);
-  return Promise.all((profRes.data ?? []).map(async (p) => {
-    const pid = p.id as string;
-    const pp = p.provider_profiles as unknown as Row;
-    const service = minServices.get(pid)!;
-    return toProvider(
-      p, pp, service.price,
-      await getNextSlot(pid, service.id), p.provider_credentials as Row[],
-    );
-  }));
+/**
+ * Busca maestros por oficio, nombre o título de servicio. Decisión de
+ * producto: sin índice de texto completo (pg_trgm) todavía, así que es
+ * `ilike` simple sobre tres columnas — suficiente para el catálogo actual
+ * y fácil de reemplazar después sin tocar la pantalla de resultados.
+ */
+export async function searchProviders(query: string): Promise<Provider[]> {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  const like = `%${q}%`;
+
+  const [svcMatch, tradeMatch, nameMatch] = await Promise.all([
+    supabase.from("services").select("provider_id").eq("is_active", true).ilike("title", like),
+    supabase.from("provider_profiles").select("profile_id").ilike("trade", like),
+    supabase.from("profiles").select("id").eq("is_provider", true).ilike("full_name", like),
+  ]);
+  if (svcMatch.error) throw new Error(`Búsqueda: ${svcMatch.error.message}`);
+  if (tradeMatch.error) throw new Error(`Búsqueda: ${tradeMatch.error.message}`);
+  if (nameMatch.error) throw new Error(`Búsqueda: ${nameMatch.error.message}`);
+
+  const candidateIds = new Set<string>();
+  for (const r of svcMatch.data ?? []) candidateIds.add(r.provider_id as string);
+  for (const r of tradeMatch.data ?? []) candidateIds.add(r.profile_id as string);
+  for (const r of nameMatch.data ?? []) candidateIds.add(r.id as string);
+  if (!candidateIds.size) return [];
+
+  const { data: svcs, error: svcErr } = await supabase
+    .from("services").select("id, provider_id, price_clp")
+    .in("provider_id", [...candidateIds]).eq("is_active", true);
+  if (svcErr) throw new Error(`Servicios: ${svcErr.message}`);
+  if (!svcs?.length) return [];
+
+  const minServices = minServiceByProvider(svcs);
+  return providersByIds([...minServices.keys()], minServices);
 }
 
 export async function getProvider(id: string): Promise<Provider | undefined> {

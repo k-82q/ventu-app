@@ -96,7 +96,7 @@ export async function getMaestroVisits(): Promise<MaestroVisit[]> {
     .select(`
       id, scheduled_at, status,
       services(title),
-      client:profiles!bookings_client_id_fkey(full_name),
+      client:profiles!bookings_client_id_fkey(full_name, phone),
       provider:profiles!bookings_provider_id_fkey(provider_profiles(timezone)),
       addresses(line)
     `)
@@ -111,19 +111,22 @@ export async function getMaestroVisits(): Promise<MaestroVisit[]> {
     const clientName = (client?.full_name as string) ?? "Cliente";
     const service = row.services as Row | null;
     const addr = row.addresses as Row | null;
+    const status = row.status as BookingStatus;
     const provider = row.provider as Row | null;
     const providerProfiles = provider?.provider_profiles as Row[] | null;
     return {
       id: row.id as string,
       clientInitials: toInitials(clientName),
       clientName,
+      clientPhone: (client?.phone as string) ?? "",
       address: (addr?.line as string) ?? "",
       slotLabel: formatSlot(
         row.scheduled_at as string,
         (providerProfiles?.[0]?.timezone as string) ?? DEFAULT_TIMEZONE,
       ),
       serviceName: (service?.title as string) ?? "",
-      status: row.status === "in_progress" ? "en_route" as const : "confirmed" as const,
+      status: status === "in_progress" ? "en_route" as const : "confirmed" as const,
+      bookingStatus: status,
     };
   });
 }

@@ -12,11 +12,32 @@ import { Text } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
 import { useToast } from "@/theme/toast";
 import { layout, radius, space } from "@/theme/tokens";
+import { ComunaPickerSheet } from "@/components/ComunaPickerSheet";
+import { useUpdateDefaultComuna } from "@/features/account/queries";
+import type { Comuna } from "@/api/types";
 
-export function ExploreHeader({ firstName, unread }: { firstName: string | undefined; unread: boolean }) {
+export function ExploreHeader({
+  firstName,
+  comuna,
+  unread,
+}: {
+  firstName: string | undefined;
+  comuna: string | undefined;
+  unread: boolean;
+}) {
   const c = useTheme();
   const toast = useToast();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
+  const [sheet, setSheet] = React.useState(false);
+  const updateComuna = useUpdateDefaultComuna();
+
+  const onSelect = (cm: Comuna) => {
+    updateComuna.mutate(cm.id, {
+      onSuccess: () => setSheet(false),
+      onError: (e) => toast(e instanceof Error ? e.message : "No pudimos cambiar la comuna"),
+    });
+  };
 
   return (
     <View
@@ -36,13 +57,13 @@ export function ExploreHeader({ firstName, unread }: { firstName: string | undef
             {firstName ? `Hola, ${firstName}` : "Hola"}
           </Text>
           <Pressable
-            onPress={() => toast("Cambiar comuna estará disponible pronto")}
+            onPress={() => setSheet(true)}
             accessibilityRole="button"
-            accessibilityLabel="Cambiar comuna, actual Providencia"
+            accessibilityLabel={`Cambiar comuna, actual ${comuna ?? "sin definir"}`}
             style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 30 }}
           >
             <MapPin size={20} color={c.primary} strokeWidth={2.5} />
-            <Text variant="headline" style={{ fontSize: 24 }}>Providencia</Text>
+            <Text variant="headline" style={{ fontSize: 24 }}>{comuna ?? "Elige tu comuna"}</Text>
             <ChevronDown size={18} color={c.mutedForeground} strokeWidth={2} />
           </Pressable>
         </View>
@@ -50,7 +71,7 @@ export function ExploreHeader({ firstName, unread }: { firstName: string | undef
       </View>
 
       <Pressable
-        onPress={() => toast("La búsqueda estará disponible pronto")}
+        onPress={() => router.push("/buscar")}
         accessibilityRole="button"
         accessibilityLabel="Buscar servicios"
         style={{
@@ -68,6 +89,15 @@ export function ExploreHeader({ firstName, unread }: { firstName: string | undef
         <Search size={18} color={c.mutedForeground} strokeWidth={2} />
         <Text variant="body" tone="muted">Buscar gasfitería, SEC, cerrajería</Text>
       </Pressable>
+
+      <ComunaPickerSheet
+        visible={sheet}
+        current={comuna}
+        pending={updateComuna.isPending}
+        failed={updateComuna.isError}
+        onSelect={onSelect}
+        onClose={() => setSheet(false)}
+      />
     </View>
   );
 }

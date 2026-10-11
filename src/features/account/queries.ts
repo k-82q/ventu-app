@@ -1,10 +1,8 @@
 /**
- * Datos de la cuenta del cliente. Solo lecturas por ahora: editar
- * el perfil, direcciones y medios de pago llega con la auth real
- * (Supabase + SecureStore). Las firmas ya quedan listas para eso.
+ * Datos de la cuenta del cliente.
  */
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "@/api/client";
 import { getUserRoles } from "@/api/profiles";
 import { useAuth } from "@/providers/AuthProvider";
@@ -28,5 +26,15 @@ export const useUserRoles = () => {
     queryKey: ["user-roles", userId],
     queryFn: () => getUserRoles(userId as string),
     enabled: !!userId,
+  });
+};
+
+/** Cambiar la comuna del cliente. Sin reintentos: lo decide el usuario. */
+export const useUpdateDefaultComuna = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.updateDefaultComuna,
+    retry: false,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["user-profile"] }),
   });
 };

@@ -11,16 +11,31 @@ export {
   getCategoryBySlug,
   getServicesByCategory,
   getFeaturedServices,
+  getComunas,
 } from "./catalog";
 export {
   getProvider,
   getProviderProfile,
   getProvidersByCategory,
+  searchProviders,
 } from "./catalog-providers";
 export type { FeaturedService } from "./types";
 
 // ── Cuenta (Supabase) ───────────────────────────────────────────
-export { getUserProfile, getPaymentMethods, getAddresses } from "./account";
+export {
+  getUserProfile,
+  getPaymentMethods,
+  getAddresses,
+  createAddress,
+  updateDefaultComuna,
+} from "./account";
+export type { CreateAddressInput } from "./account";
+
+// ── Autogestión del maestro (Supabase) ───────────────────────────
+export { getMyServices, createService, setServiceActive, deleteService } from "./maestro-services";
+export type { CreateServiceInput } from "./maestro-services";
+export { getMyAvailability, createAvailabilitySlot, deleteAvailabilitySlot } from "./maestro-availability";
+export { getBankAccount, saveBankAccount } from "./maestro-bank";
 
 // ── Reservas (Supabase lecturas) ────────────────────────────────
 export {
@@ -89,5 +104,32 @@ export async function respondJobRequest(input: {
     bookingId: input.requestId,
     expectedStatus: input.expectedStatus,
     to: input.action === "accept" ? "accepted" : "rejected",
+  });
+}
+
+export interface AdvanceVisitInput {
+  bookingId: string;
+  expectedStatus: BookingStatus;
+}
+
+/** El maestro inicia ruta hacia la visita: `accepted` → `in_progress`. */
+export async function startVisit(input: AdvanceVisitInput): Promise<void> {
+  await invokeCommand("booking-transition", {
+    bookingId: input.bookingId,
+    expectedStatus: input.expectedStatus,
+    to: "in_progress",
+  });
+}
+
+/**
+ * El maestro marca el trabajo como terminado: `in_progress` →
+ * `completion_requested`. Libera el pago solo cuando el cliente firme
+ * la conformidad (R-04), no aquí.
+ */
+export async function requestVisitCompletion(input: AdvanceVisitInput): Promise<void> {
+  await invokeCommand("booking-transition", {
+    bookingId: input.bookingId,
+    expectedStatus: input.expectedStatus,
+    to: "completion_requested",
   });
 }

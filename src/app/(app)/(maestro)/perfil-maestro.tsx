@@ -11,14 +11,17 @@ import { Avatar, Card, Credential, Divider, StatusBadge, Text } from "@/theme/co
 import { useTheme } from "@/theme/theme.native";
 import { layout, radius, space } from "@/theme/tokens";
 import { MaestroHeader } from "@/components/MaestroHeader";
-import { useToast } from "@/theme/toast";
 
-const ROWS = ["Servicios publicados", "Disponibilidad", "Datos bancarios", "Documentos legales"];
+const ROWS = [
+  { label: "Servicios publicados", href: "/maestro/servicios" },
+  { label: "Disponibilidad", href: "/maestro/disponibilidad" },
+  { label: "Datos bancarios", href: "/maestro/datos-bancarios" },
+  { label: "Documentos legales", href: "/cuenta/documentos" },
+] as const;
 
 export default function PerfilMaestro() {
   const c = useTheme();
   const router = useRouter();
-  const toast = useToast();
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
@@ -46,11 +49,11 @@ export default function PerfilMaestro() {
         </Card>
 
         <Card style={{ padding: 0 }}>
-          {ROWS.map((label, i) => (
+          {ROWS.map(({ label, href }, i) => (
             <React.Fragment key={label}>
               {i > 0 && <Divider />}
               <Pressable
-                onPress={() => toast(`${label} estará disponible pronto`)}
+                onPress={() => router.push(href)}
                 accessibilityRole="button"
                 accessibilityLabel={label}
                 style={({ pressed }) => ({

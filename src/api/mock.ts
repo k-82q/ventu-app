@@ -89,19 +89,23 @@ export const maestroVisits: MaestroVisit[] = [
     id: "v1",
     clientInitials: "MP",
     clientName: "María Paz Soto",
+    clientPhone: "+56912345678",
     address: "Av. Providencia 1642, depto 704",
     slotLabel: "15:00–17:00",
     serviceName: "Filtración bajo lavaplatos",
     status: "en_route",
+    bookingStatus: "in_progress",
   },
   {
     id: "v2",
     clientInitials: "JL",
     clientName: "Jorge Lagos",
+    clientPhone: "+56987654321",
     address: "Holanda 233, Ñuñoa",
     slotLabel: "18:00–20:00",
     serviceName: "Cambio de flexibles",
     status: "confirmed",
+    bookingStatus: "accepted",
   },
 ];
 

@@ -66,3 +66,68 @@ export async function getAddresses(): Promise<Address[]> {
     isDefault: r.is_default,
   }));
 }
+
+export interface CreateAddressInput {
+  line: string;
+  detail: string;
+  label?: string;
+  isDefault: boolean;
+}
+
+/**
+ * Alta de dirección. No es una mutación financiera (R-02 no aplica): el
+ * INSERT directo vía RLS (`addresses_insert_own`) es el mismo patrón que
+ * usan las lecturas de esta cuenta. Si queda como predeterminada, primero
+ * desmarca la anterior (`addresses_update_own`): solo una propone el
+ * embudo de reserva.
+ */
+export async function createAddress(input: CreateAddressInput): Promise<Address> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Sin sesión activa.");
+
+  if (input.isDefault) {
+    const { error: unsetError } = await supabase
+      .from("addresses")
+      .update({ is_default: false })
+      .eq("profile_id", user.id)
+      .eq("is_default", true);
+    if (unsetError) throw new Error(`Dirección predeterminada: ${unsetError.message}`);
+  }
+
+  const { data, error } = await supabase
+    .from("addresses")
+    .insert({
+      profile_id: user.id,
+      line: input.line.trim(),
+      detail: input.detail.trim(),
+      label: input.label?.trim() || null,
+      is_default: input.isDefault,
+    })
+    .select("id, line, detail, label, is_default")
+    .single();
+  if (error) throw new Error(`Direcciones: ${error.message}`);
+
+  return {
+    id: data.id,
+    line: data.line,
+    detail: data.detail,
+    label: data.label ?? undefined,
+    isDefault: data.is_default,
+  };
+}
+
+/**
+ * Cambia la comuna del cliente (`profiles.default_comuna_id`, ya existía
+ * en el esquema). No es dato financiero: INSERT/UPDATE directo vía RLS
+ * (`profiles_update_own`), igual que el resto de esta cuenta.
+ */
+export async function updateDefaultComuna(comunaId: string): Promise<void> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Sin sesión activa.");
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ default_comuna_id: comunaId })
+    .eq("id", user.id);
+  if (error) throw new Error(`Comuna: ${error.message}`);
+}

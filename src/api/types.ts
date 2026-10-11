@@ -94,10 +94,14 @@ export interface MaestroVisit {
   id: string;
   clientInitials: string;
   clientName: string;
+  /** Móvil del cliente para coordinar la visita; vacío si no lo dejó. */
+  clientPhone: string;
   address: string;
   slotLabel: string;
   serviceName: string;
   status: "en_route" | "confirmed";
+  /** Estado real de la reserva (CAS de `booking-transition`). */
+  bookingStatus: BookingStatus;
 }
 
 export interface JobRequest {
@@ -219,4 +223,9 @@ export interface Booking {
   confirmationStatus: ConfirmationStatus;
   /** Texto operativo tipo "Llega en 25 min · Ñuñoa → Providencia". */
   etaNote?: string;
+}
+
+export interface Comuna {
+  id: string;
+  name: string;
 }

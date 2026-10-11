@@ -42,10 +42,45 @@ resumen** — nunca al revés.
   por layout (`(app)/` exige sesión, `(auth)/` redirige con sesión), logout con
   limpieza de caché TanStack Query, verificación smoke test contra Supabase real.
 - OBS-31: Catálogo nativo — `catalog.ts` + `catalog-providers.ts` reemplazan mocks.
+- OBS-32: Reservar desde el móvil — mutaciones conectadas a Edge Functions.
+- OBS-30: Transiciones de reserva atómicas (`booking-transition`, CAS por
+  `expectedStatus`, un `booking_events` por transición).
+- Agenda del maestro con acciones reales de terreno: llamar al cliente
+  (`Linking`) e iniciar ruta / marcar terminada vía `booking-transition`.
+- Alta de direcciones del cliente (`addresses_insert_own`, no es mutación
+  financiera).
+- Explorar: búsqueda real (`searchProviders`) y cambio de comuna
+  (`profiles.default_comuna_id`); filtro «Solo en tu comuna» en resultados
+  por categoría.
+- Autogestión del maestro: servicios publicados (activar/pausar/borrar),
+  disponibilidad (agregar/borrar franja) y datos bancarios — las tres sobre
+  RLS existente u nueva (`provider_bank_accounts`), sin Edge Function.
+- Migraciones aplicadas a la base compartida: OBS-30 (`20261008100000`,
+  estaba mergeada pero nunca desplegada), `provider_bank_accounts`
+  (`20261009000100`) y el fix de recursión infinita en `profiles_update_own`
+  (`20261009000200`, ver Invariantes más abajo).
 
 **Pendiente (bloqueadores primero):**
-- OBS-32: Reservar desde el móvil (depende de OBS-29 del backend).
-- OBS-42: Push notifications.
+- OBS-42: Push notifications. Ya existe `push-dispatch` desplegada en
+  Supabase (`supabase functions list`) pero el cliente no registra tokens
+  (`device_push_tokens`) ni la consume.
+- Ingresos del maestro: `getEarnings()` sigue en `src/api/client.ts` a la
+  espera de la integración PSP (ver comentario en el archivo).
+- Medios de pago: «Agregar tarjeta con Webpay» sigue con toast a propósito
+  (R-01/R-02): requiere integración real con el SDK de Transbank/Webpay,
+  no es un formulario simple.
+- **CORS en preview web**: `booking-transition` (y probablemente
+  `booking-create`) están desplegadas con `verify_jwt: true`; el gateway de
+  Supabase bloquea el preflight OPTIONS de un browser antes de que la Edge
+  Function corra su propio CORS, así que esos comandos fallan con "blocked
+  by CORS policy" al probar vía `expo start --web`. **No afecta la app
+  nativa** (no hay preflight CORS fuera del navegador), pero si el target
+  web importa, el fix es `supabase functions deploy <fn> --no-verify-jwt`
+  (las funciones ya verifican el actor por su cuenta vía `verifyActor`).
+- `getBooking`/`useBooking` (y cualquier lectura `maybeSingle()` sin mapear
+  a `null`) puede repetir el bug que tuvo `getBankAccount`: TanStack Query
+  v5 no acepta `undefined` como dato resuelto. No se auditó el resto del
+  código por esto — solo se corrigió donde se encontró en vivo.
 
 ---
 

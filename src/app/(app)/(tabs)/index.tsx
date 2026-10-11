@@ -33,7 +33,7 @@ export default function Explorar() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
-      <ExploreHeader firstName={firstName} unread={unread} />
+      <ExploreHeader firstName={firstName} comuna={profile.data?.comuna} unread={unread} />
 
       <ScrollView contentContainerStyle={{ padding: space[4], paddingBottom: space[6], gap: space[5] }}>
         {/* Próxima visita — el héroe de la portada: es lo único vivo

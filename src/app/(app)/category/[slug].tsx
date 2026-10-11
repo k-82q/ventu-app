@@ -12,7 +12,9 @@ import { BottomSheet, Button, SectionHeader, Skeleton, Text } from "@/theme/comp
 import { useTheme } from "@/theme/theme.native";
 import { layout, radius, space } from "@/theme/tokens";
 import { ProviderRow } from "@/components/ProviderRow";
+import { Chip } from "@/components/Chip";
 import { useCategoryBySlug, useProvidersByCategory } from "@/features/catalog/queries";
+import { useUserProfile } from "@/features/account/queries";
 
 type SortMode = "rating" | "price";
 
@@ -24,22 +26,27 @@ export default function Resultados() {
 
   const category = useCategoryBySlug(slug);
   const providers = useProvidersByCategory(slug);
+  const profile = useUserProfile();
+  const comuna = profile.data?.comuna;
 
   const [onlyToday, setOnlyToday] = React.useState(true);
   const [onlySec, setOnlySec] = React.useState(false);
+  const [onlyComuna, setOnlyComuna] = React.useState(false);
   const [sort, setSort] = React.useState<SortMode>("rating");
   const [sheetOpen, setSheetOpen] = React.useState(false);
 
-  const activeCount = (onlyToday ? 1 : 0) + (onlySec ? 1 : 0) + (sort === "price" ? 1 : 0);
+  const activeCount =
+    (onlyToday ? 1 : 0) + (onlySec ? 1 : 0) + (onlyComuna ? 1 : 0) + (sort === "price" ? 1 : 0);
 
   const rows = React.useMemo(() => {
     let list = providers.data ?? [];
     if (onlyToday) list = list.filter((p) => p.nextSlot.today);
     if (onlySec) list = list.filter((p) => !!p.credential);
+    if (onlyComuna && comuna) list = list.filter((p) => p.comuna === comuna);
     return [...list].sort((a, b) =>
       sort === "price" ? a.visitPriceClp - b.visitPriceClp : b.rating - a.rating,
     );
-  }, [providers.data, onlyToday, onlySec, sort]);
+  }, [providers.data, onlyToday, onlySec, onlyComuna, comuna, sort]);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.card }}>
@@ -73,7 +80,7 @@ export default function Resultados() {
           <View style={{ gap: 1, minWidth: 0 }}>
             <Text variant="title" accessibilityRole="header">{category.data?.name ?? ""}</Text>
             <Text variant="caption" tone="muted">
-              Providencia · hoy · {rows.length} maestros
+              {comuna ?? "Todo Santiago"} · hoy · {rows.length} maestros
             </Text>
           </View>
         </View>
@@ -89,6 +96,9 @@ export default function Resultados() {
           />
           <Chip active={onlyToday} onPress={() => setOnlyToday(!onlyToday)} label="Disponible hoy" />
           <Chip active={onlySec} onPress={() => setOnlySec(!onlySec)} label="SEC vigente" />
+          {comuna ? (
+            <Chip active={onlyComuna} onPress={() => setOnlyComuna(!onlyComuna)} label={`En ${comuna}`} />
+          ) : null}
           <Chip
             active={sort === "price"}
             onPress={() => setSort(sort === "price" ? "rating" : "price")}
@@ -104,6 +114,10 @@ export default function Resultados() {
             <Skeleton w="100%" h={72} />
             <Skeleton w="100%" h={72} />
             <Skeleton w="100%" h={72} />
+          </View>
+        ) : providers.isError ? (
+          <View style={{ padding: space[4] }}>
+            <Text variant="bodySm" tone="muted">{String((providers.error as Error)?.message)}</Text>
           </View>
         ) : (
           rows.map((p) => (
@@ -126,6 +140,9 @@ export default function Resultados() {
         <View style={{ gap: space[4], paddingBottom: space[2] }}>
           <ToggleRow label="Disponible hoy" value={onlyToday} onChange={setOnlyToday} />
           <ToggleRow label="Solo con SEC vigente" value={onlySec} onChange={setOnlySec} />
+          {comuna ? (
+            <ToggleRow label={`Solo en ${comuna}`} value={onlyComuna} onChange={setOnlyComuna} />
+          ) : null}
           <View style={{ gap: space[2] }}>
             <SectionHeader title="Ordenar por" />
             <View style={{ flexDirection: "row", gap: space[2] }}>
@@ -137,52 +154,6 @@ export default function Resultados() {
         </View>
       </BottomSheet>
     </View>
-  );
-}
-
-function Chip({
-  label,
-  active,
-  onPress,
-  icon,
-  bold,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-  icon?: React.ReactNode;
-  bold?: boolean;
-}) {
-  const c = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      hitSlop={3}
-      accessibilityRole="button"
-      accessibilityState={{ selected: active }}
-      style={{
-        height: 38,
-        paddingHorizontal: space[3],
-        borderRadius: radius.control,
-        borderWidth: 1,
-        borderColor: active ? c.primary : bold ? c.input : c.border,
-        backgroundColor: active ? c.primarySubtle : "transparent",
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 6,
-      }}
-    >
-      {icon}
-      <Text
-        variant="bodySm"
-        style={{
-          color: active ? c.primarySubtleForeground : c.foreground,
-          fontFamily: active || bold ? "Inter-Bold" : "Inter-Regular",
-        }}
-      >
-        {label}
-      </Text>
-    </Pressable>
   );
 }
 

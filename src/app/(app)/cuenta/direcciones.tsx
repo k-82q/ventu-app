@@ -11,14 +11,14 @@ import { Card, Skeleton, StatusBadge, Text } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
 import { layout, radius, space } from "@/theme/tokens";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { useToast } from "@/theme/toast";
+import { AddAddressSheet } from "@/components/AddAddressSheet";
 import { useAddresses } from "@/features/catalog/queries";
 
 export default function Direcciones() {
   const c = useTheme();
-  const toast = useToast();
   const insets = useSafeAreaInsets();
   const addresses = useAddresses();
+  const [sheet, setSheet] = React.useState(false);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
@@ -58,7 +58,7 @@ export default function Direcciones() {
         )}
 
         <Pressable
-          onPress={() => toast("Agregar dirección estará disponible pronto")}
+          onPress={() => setSheet(true)}
           accessibilityRole="button"
           accessibilityLabel="Agregar dirección"
           style={({ pressed }) => ({
@@ -85,6 +85,8 @@ export default function Direcciones() {
           </Text>
         </View>
       </ScrollView>
+
+      <AddAddressSheet key={sheet ? "open" : "closed"} visible={sheet} onClose={() => setSheet(false)} />
     </View>
   );
 }

@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "@/api/client";
 
 export const useCategories = () =>
@@ -48,3 +48,26 @@ export const useSlots = (providerId: string) =>
 
 export const useAddresses = () =>
   useQuery({ queryKey: ["addresses"], queryFn: api.getAddresses });
+
+export const useComunas = () =>
+  useQuery({ queryKey: ["comunas"], queryFn: api.getComunas, staleTime: Infinity });
+
+/** Sin query mientras el término es muy corto (api.searchProviders ya lo valida). */
+export const useSearchProviders = (query: string) =>
+  useQuery({
+    queryKey: ["search-providers", query.trim()],
+    queryFn: () => api.searchProviders(query),
+    enabled: query.trim().length >= 2,
+  });
+
+/** Agregar dirección. Sin reintentos: si falla, el cliente decide reintentar. */
+export const useCreateAddress = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.createAddress,
+    retry: false,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["addresses"] });
+    },
+  });
+};

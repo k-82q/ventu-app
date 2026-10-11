@@ -4,13 +4,14 @@
 
 import React from "react";
 import { Pressable, ScrollView, View } from "react-native";
-import { Clock, Phone } from "lucide-react-native";
-import { Avatar, Card, Divider, SectionHeader, Skeleton, StatusBadge, Text } from "@/theme/components.native";
+import { SectionHeader, Skeleton, Text } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
 import { radius, space } from "@/theme/tokens";
 import { MaestroHeader } from "@/components/MaestroHeader";
+import { VisitCard } from "@/components/VisitCard";
 import { useToast } from "@/theme/toast";
-import { useMaestroVisits } from "@/features/maestro/queries";
+import { useMaestroVisits, useRequestVisitCompletion, useStartVisit } from "@/features/maestro/queries";
+import type { MaestroVisit } from "@/api/types";
 
 const DAYS: [string, string, boolean][] = [
   ["Hoy", "2 visitas", true],
@@ -23,7 +24,23 @@ export default function Agenda() {
   const c = useTheme();
   const toast = useToast();
   const visits = useMaestroVisits();
+  const start = useStartVisit();
+  const complete = useRequestVisitCompletion();
   const [day, setDay] = React.useState(0);
+
+  const advancingId = start.isPending
+    ? start.variables?.bookingId
+    : complete.isPending
+      ? complete.variables?.bookingId
+      : undefined;
+
+  const onAdvance = (v: MaestroVisit) => {
+    const mutation = v.status === "confirmed" ? start : complete;
+    mutation.mutate(
+      { bookingId: v.id, expectedStatus: v.bookingStatus },
+      { onError: (e) => toast(e instanceof Error ? e.message : "No pudimos actualizar la visita") },
+    );
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
@@ -81,72 +98,7 @@ export default function Agenda() {
             </>
           ) : (
             visits.data?.map((v) => (
-              <Card key={v.id} style={{ gap: space[2] + 2, padding: space[3] + 2 }}>
-                <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space[3] }}>
-                  <Avatar initials={v.clientInitials} />
-                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                    <Text variant="title">{v.clientName}</Text>
-                    <Text variant="bodySm" tone="muted">{v.serviceName}</Text>
-                  </View>
-                  <StatusBadge tone={v.status === "en_route" ? "success" : "neutral"}>
-                    {v.status === "en_route" ? "En ruta" : "Confirmada"}
-                  </StatusBadge>
-                </View>
-                <Divider />
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <Clock size={16} color={c.mutedForeground} strokeWidth={2} />
-                  <Text variant="bodySm" tone="muted" style={{ fontVariant: ["tabular-nums"] }}>
-                    {v.slotLabel}
-                  </Text>
-                  <Text variant="bodySm" tone="muted">·</Text>
-                  <Text variant="bodySm" tone="muted" numberOfLines={1} style={{ flex: 1 }}>
-                    {v.address}
-                  </Text>
-                </View>
-                <View style={{ flexDirection: "row", gap: space[2] }}>
-                  <Pressable
-                    onPress={() => toast(`Llamar a ${v.clientName} estará disponible pronto`)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Llamar a ${v.clientName}`}
-                    style={{
-                      flex: 1,
-                      height: 44,
-                      borderRadius: radius.control,
-                      borderWidth: 1,
-                      borderColor: c.input,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 6,
-                    }}
-                  >
-                    <Phone size={16} color={c.foreground} strokeWidth={2} />
-                    <Text variant="bodySm" style={{ fontFamily: "Inter-Bold" }}>Llamar</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() =>
-                      toast(
-                        v.status === "en_route"
-                          ? "Registrar llegada estará disponible pronto"
-                          : "Iniciar ruta estará disponible pronto",
-                      )
-                    }
-                    accessibilityRole="button"
-                    style={({ pressed }) => ({
-                      flex: 1,
-                      height: 44,
-                      borderRadius: radius.control,
-                      backgroundColor: pressed ? c.primaryActive : c.primary,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    })}
-                  >
-                    <Text variant="bodySm" style={{ color: c.primaryForeground, fontFamily: "Inter-Bold" }}>
-                      {v.status === "en_route" ? "Llegué a la visita" : "Iniciar ruta"}
-                    </Text>
-                  </Pressable>
-                </View>
-              </Card>
+              <VisitCard key={v.id} visit={v} pending={advancingId === v.id} onAdvance={() => onAdvance(v)} />
             ))
           )}
         </View>

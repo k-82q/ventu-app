@@ -145,6 +145,15 @@ export interface TimeSlot {
   label: string;
 }
 
+export interface ResolvedTimeSlot extends TimeSlot {
+  serviceId: string;
+  startsAt: string;
+  endsAt: string;
+  timezone: string;
+  localDate: string;
+  available: boolean;
+}
+
 export interface Address {
   id: string;
   line: string;

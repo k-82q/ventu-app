@@ -2,7 +2,6 @@
  * Cliente API. Lecturas desde Supabase, mutaciones via Edge Functions.
  */
 
-import { supabase } from "@/lib/supabase";
 import { invokeCommand } from "@/lib/commands";
 import type { Booking, BookingStatus, Earnings } from "./types";
 
@@ -44,8 +43,8 @@ export {
   getBooking,
   getMaestroVisits,
   getJobRequests,
-  getSlots,
 } from "./bookings-api";
+export { getSlots } from "./availability-api";
 
 // ── Notificaciones (Supabase) ───────────────────────────────────
 export { getNotifications, getNotificationPrefs } from "./notifications-api";
@@ -66,44 +65,16 @@ export async function getEarnings(): Promise<Earnings> {
 // ── Mutaciones (Edge Functions) ─────────────────────────────────
 
 export interface CreateBookingInput {
-  providerId: string;
-  slotId: string;
+  serviceId: string;
+  scheduledAt: string;
   addressId?: string;
   phone: string;
 }
 
 export async function createBooking(input: CreateBookingInput): Promise<Booking> {
-  const { data: svc } = await supabase
-    .from("services")
-    .select("id")
-    .eq("provider_id", input.providerId)
-    .eq("is_active", true)
-    .order("price_clp")
-    .limit(1)
-    .single();
-  if (!svc) throw new Error("Este maestro no tiene servicios activos.");
-
-  const { data: slot } = await supabase
-    .from("availability")
-    .select("weekday, start_time")
-    .eq("id", input.slotId)
-    .single();
-  if (!slot) throw new Error("La franja seleccionada ya no está disponible.");
-
-  const now = new Date();
-  const today = now.getDay();
-  let daysAhead = ((slot.weekday as number) - today + 7) % 7;
-  const [hh, mm] = (slot.start_time as string).split(":").map(Number);
-  if (daysAhead === 0 && (now.getHours() > hh || (now.getHours() === hh && now.getMinutes() >= mm))) {
-    daysAhead = 7;
-  }
-  const scheduled = new Date(now);
-  scheduled.setDate(scheduled.getDate() + daysAhead);
-  scheduled.setHours(hh, mm, 0, 0);
-
   const result = await invokeCommand("booking-create", {
-    serviceId: svc.id,
-    scheduledAt: scheduled.toISOString(),
+    serviceId: input.serviceId,
+    scheduledAt: input.scheduledAt,
     addressId: input.addressId,
     notes: input.phone ? `Contacto: ${input.phone}` : "",
   });

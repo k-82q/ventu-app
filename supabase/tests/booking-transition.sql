@@ -21,6 +21,9 @@ select dblink_exec('obs30_setup', $fixture$
     ('20000000-0000-4000-8000-000000000002', 'OBS30 Provider', true),
     ('30000000-0000-4000-8000-000000000003', 'OBS30 Outsider', false)
   on conflict (id) do update set is_provider = excluded.is_provider;
+  insert into public.provider_profiles (profile_id, trade, timezone)
+  values ('20000000-0000-4000-8000-000000000002', 'OBS30 Provider', 'America/Santiago')
+  on conflict (profile_id) do update set timezone = excluded.timezone;
   insert into public.categories (id, slug, name, is_active)
   values ('40000000-0000-4000-8000-000000000004', 'obs30-test', 'OBS30 Test', true)
   on conflict (id) do nothing;
@@ -30,6 +33,10 @@ select dblink_exec('obs30_setup', $fixture$
   delete from public.booking_events where booking_id >= '60000000-0000-4000-8000-000000000006'::uuid and booking_id <= '60000000-0000-4000-8000-000000000015'::uuid;
   delete from public.idempotency_keys where key like 'obs30-%';
   delete from public.bookings where id >= '60000000-0000-4000-8000-000000000006'::uuid and id <= '60000000-0000-4000-8000-000000000015'::uuid;
+  delete from public.availability where provider_id = '20000000-0000-4000-8000-000000000002';
+  insert into public.availability (provider_id, weekday, start_time, end_time)
+  select '20000000-0000-4000-8000-000000000002', weekday, '00:00', '23:59'
+  from generate_series(0, 6) weekday;
   insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, amount_clp)
   select id, '50000000-0000-4000-8000-000000000005',
     '10000000-0000-4000-8000-000000000001',

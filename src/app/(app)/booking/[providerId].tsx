@@ -48,7 +48,7 @@ export default function Reserva() {
     setTouched(true);
     if (!ready || !p || !slot || !address || create.isPending) return;
     create.mutate(
-      { providerId: p.id, slotId: slot.id, addressId: address.id, phone },
+      { serviceId: slot.serviceId, scheduledAt: slot.startsAt, addressId: address.id, phone },
       { onSuccess: () => router.replace("/reservas") },
     );
   };

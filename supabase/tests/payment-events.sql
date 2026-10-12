@@ -55,9 +55,11 @@ values ('51000000-0000-4000-8000-000000000004',
   '51000000-0000-4000-8000-000000000001',
   '51000000-0000-4000-8000-000000000001', '2031-01-01T00:00:00Z', 1000)
 on conflict (id) do nothing;
-insert into public.payments (id, booking_id, amount_clp)
+insert into public.payments (
+  id, booking_id, idempotency_key, gross_amount, platform_fee, processor_fee, provider_net
+)
 values ('51000000-0000-4000-8000-000000000005',
-  '51000000-0000-4000-8000-000000000004', 1000)
+  '51000000-0000-4000-8000-000000000004', 'obs51-fixture-payment', 1000, 0, 0, 1000)
 on conflict (id) do nothing;
 
 select throws_ok(

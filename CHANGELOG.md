@@ -16,6 +16,50 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   `supabase/tests/provider-bank-accounts.sql`: aislamiento RLS
   (select/insert/update own, outsider bloqueado, admin puede leer) y
   verificación de que no hay columnas de tarjeta/token de PSP.
+- OBS-55 · Edge Function `payment-checkout`: inicia el cobro de una reserva
+  (ADR-002, comercio único — Ventu es el único merchant frente al PSP, sin
+  Split 1:1 ni OAuth de vendedor). El monto nunca se acepta del cliente: la
+  RPC `create_payment_checkout` (`security definer`) lo calcula desde
+  `services.price_clp` vía join con la reserva, bajo el mismo patrón de
+  idempotencia y lock de fila que `transition_booking` (OBS-30) y
+  `confirm_service_completion` (OBS-67). Rechaza con código claro una
+  reserva no elegible (`BOOKING_NOT_PAYABLE`, estado distinto de
+  `requested`/`accepted`) o ya con pago iniciado (`PAYMENT_ALREADY_STARTED`,
+  `payment_status` distinto de `not_started`), y registra la fila en
+  `payments` (OBS-50) en `status = 'pending'` antes de tocar el PSP. El
+  cliente del PSP vive detrás de una interfaz inyectable
+  (`payment-checkout/psp-client.ts`, `createOrder()`); Mercado Pago aún no
+  está validado en sandbox (fuera de esta historia), así que por ahora es un
+  stub documentado como `TODO(OBS-55)` — el resto de la función (monto,
+  idempotencia, elegibilidad, registro en `payments`) no depende de eso y
+  está probado —
+  `20261012110000_obs55_payment_checkout.sql`,
+  `supabase/functions/payment-checkout/`,
+  `supabase/functions/tests/payment-checkout.test.ts`.
+- OBS-58 + OBS-59 + OBS-60 · Edge Function `payment-webhook`: valida la
+  notificación del PSP en tres capas sobre la misma función. Firma (OBS-58):
+  HMAC-SHA256 sobre el cuerpo crudo (`t=<unix>,v1=<hex>`, nunca sobre el JSON
+  reparseado), tolerancia de 5 min configurable
+  (`PAYMENT_WEBHOOK_TOLERANCE_SECONDS`) y secreto solo en
+  `PAYMENT_WEBHOOK_SECRET`; firma inválida o ausente nunca llega a tocar la
+  base. Dedupe (OBS-59): inserta en `payment_events` (OBS-51) por
+  `external_event_id`; un evento ya resuelto (`applied`/`duplicate`/
+  `ignored_stale`) responde 200 sin repetir efectos, uno sin resolver se
+  reintenta. Convergencia (OBS-60): `payments.status` avanza con un reductor
+  puro y determinista (rango de ciclo de vida + estados terminales que
+  siempre ganan) aplicado con CAS optimista sobre `payments` — un evento más
+  antiguo nunca degrada el estado y uno que llega tarde lo corrige solo, en
+  cualquier orden de llegada. Cada cambio de estado deja un
+  `payment_audit_events` (nueva tabla, append-only, mismo estilo que
+  `payment_events`/`service_confirmations`). ADR-002 (merchant of record): el
+  webhook solo confirma el pago del cliente hacia Ventu, nunca escribe
+  `release_pending`/`released` (eso es el flujo OTP, R-04) ni dispara payout
+  (OBS-84). `20261012100400_obs58_59_60_payment_webhook.sql`,
+  `supabase/functions/payment-webhook/`,
+  `supabase/functions/tests/payment-webhook.test.ts`. Pendiente: sin
+  Supabase CLI/Docker en este entorno no se pudo correr `make test-db`, así
+  que la migración no tiene su pgTAP (`supabase/tests/payment-webhook.sql`)
+  — queda para una pasada posterior.
 - OBS-52 · `support_cases` gana una máquina de estados más fina (`open →
   awaiting_user | awaiting_provider | under_review → resolved → closed`,
   antes un único `in_review`) y `payout_hold` (lo consumirá otra historia

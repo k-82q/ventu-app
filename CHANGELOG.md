@@ -5,6 +5,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-54 · El alcance revisado por ADR-002 (merchant of record + payout
+  interno, comentario de Carlos en Jira del 2026-10-12) ya estaba
+  completo: `provider_bank_accounts` y `provider_profiles.payout_ready`
+  se construyeron en un sprint anterior (`20261009000100_provider_bank_accounts.sql`,
+  `src/api/maestro-bank.ts`, `src/app/(app)/maestro/datos-bancarios.tsx`) y
+  no existe ni existió `provider_payment_accounts`/OAuth con el PSP, que
+  es justamente lo que el ADR elimina del criterio original. Solo
+  faltaba la prueba pgTAP de ese flujo —
+  `supabase/tests/provider-bank-accounts.sql`: aislamiento RLS
+  (select/insert/update own, outsider bloqueado, admin puede leer) y
+  verificación de que no hay columnas de tarjeta/token de PSP.
 - OBS-55 · Edge Function `payment-checkout`: inicia el cobro de una reserva
   (ADR-002, comercio único — Ventu es el único merchant frente al PSP, sin
   Split 1:1 ni OAuth de vendedor). El monto nunca se acepta del cliente: la

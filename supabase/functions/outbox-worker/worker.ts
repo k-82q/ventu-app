@@ -1,4 +1,4 @@
-import { renderBookingTemplate } from "./templates.ts";
+import { renderTemplate } from "./templates.ts";
 import type {
   ClaimedOutboxEvent,
   DeliveryResult,
@@ -137,7 +137,7 @@ export async function processOutboxEvent(
 ): Promise<WorkerOutcome> {
   let template;
   try {
-    template = renderBookingTemplate(event.template_key, event.payload);
+    template = renderTemplate(event.template_key, event.payload);
   } catch (_error) {
     return fail(event, store, "INVALID_TEMPLATE", true);
   }

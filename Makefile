@@ -15,8 +15,8 @@ limits:           ## Techos 250/60 y nombres prohibidos (prohibiciones 8-10)
 
 test: test-edge   ## Pruebas rápidas disponibles localmente
 
-test-edge:        ## Pruebas unitarias de la Edge Function
-	deno test --node-modules-dir=manual --allow-env --allow-net supabase/functions/tests/booking-transition.test.ts
+test-edge:        ## Pruebas unitarias de las Edge Functions
+	deno test --node-modules-dir=manual --allow-env --allow-net supabase/functions/tests/
 
 test-db:          ## Pruebas PostgreSQL (requiere Supabase CLI + Docker)
 	supabase test db

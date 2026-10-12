@@ -5,6 +5,46 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-52 · `support_cases` gana una máquina de estados más fina (`open →
+  awaiting_user | awaiting_provider | under_review → resolved → closed`,
+  antes un único `in_review`) y `payout_hold` (lo consumirá otra historia
+  para frenar la liberación de custodia; aquí solo se modela). RLS ya
+  cubría participantes del booking; se agrega el rol soporte/admin
+  (`is_admin()`, ya existente) para leer y mutar cualquier caso. Evoluciona
+  las tablas ya desplegadas y compartidas con la web (`support_cases`,
+  `case_messages`, `case_attachments`) en vez de crear tablas nuevas —
+  `20261012100000_obs52_support_case_states.sql`, prueba pgTAP de
+  aislamiento y de la máquina de estados en
+  `supabase/tests/support-cases.sql`.
+- OBS-53 · Tabla `service_confirmations`: ciclo de vida del código de
+  conformidad que libera la custodia (`pending → confirmed | expired |
+  locked`, append-only — ni siquiera `service_role` puede borrar una fila,
+  solo mutar `status`/`failed_attempts`). Reemplaza a `completion_codes`,
+  un scaffold del esquema original sin ninguna Edge Function que lo usara
+  y cuya RLS exponía el hash al proveedor. El código se guarda solo como
+  `code_hash` (R-01, sin columna de sal separada: el pepper vive en la
+  Edge Function); un índice único parcial garantiza como mucho una
+  confirmación `pending` por reserva; la escritura es exclusiva de
+  `service_role` y ni el hash ni el resto de la fila son legibles por
+  `authenticated` (mismo patrón que `payment_events`) —
+  `20261012100100_obs53_service_confirmations.sql`,
+  `supabase/tests/service-confirmations.sql`.
+- OBS-62 + OBS-67 · Edge Functions `request-completion` y
+  `confirm-completion`: el proveedor pide el código de término (CSPRNG,
+  solo si el booking está `in_progress`), el cliente lo recibe por
+  notificación (nueva plantilla `service_confirmation.requested` en el
+  outbox de OBS-33) y lo valida con comparación en tiempo constante. Error
+  genérico sin distinguir código incorrecto/expirado/bloqueado; 5 intentos
+  fallidos bloquean (`status = 'locked'`) y marcan
+  `bookings.confirmation_status = 'blocked_by_case'`. Dos RPC
+  `security definer` (`request_service_confirmation`,
+  `confirm_service_completion`) concentran la mutación bajo lock de fila,
+  mismo patrón de idempotencia que `booking-transition` —
+  `supabase/functions/request-completion/`,
+  `supabase/functions/confirm-completion/`,
+  `supabase/functions/confirmation-codes/crypto.ts`,
+  `20261012100200_obs62_request_service_confirmation.sql`,
+  `20261012100300_obs67_confirm_service_completion.sql`.
 - OBS-50: ledger de `payments` reconciliable
   (`20261012000100_obs50_ledger_payments.sql`). `payments` ya existía desde
   0002_schema.sql con un solo `amount_clp`; se reforma (no se crea de nuevo)

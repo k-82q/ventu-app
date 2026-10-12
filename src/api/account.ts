@@ -117,6 +117,34 @@ export async function createAddress(input: CreateAddressInput): Promise<Address>
 }
 
 /**
+ * Marca una dirección como predeterminada: desmarca la anterior y marca la
+ * nueva en dos UPDATE separados (mismo patrón que `createAddress`, sin
+ * transacción porque RLS ya limita cada fila al dueño).
+ */
+export async function setDefaultAddress(id: string): Promise<void> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Sin sesión activa.");
+
+  const { error: unsetError } = await supabase
+    .from("addresses")
+    .update({ is_default: false })
+    .eq("profile_id", user.id)
+    .eq("is_default", true);
+  if (unsetError) throw new Error(`Dirección predeterminada: ${unsetError.message}`);
+
+  const { error } = await supabase
+    .from("addresses")
+    .update({ is_default: true })
+    .eq("id", id);
+  if (error) throw new Error(`Dirección predeterminada: ${error.message}`);
+}
+
+export async function deleteAddress(id: string): Promise<void> {
+  const { error } = await supabase.from("addresses").delete().eq("id", id);
+  if (error) throw new Error(`Dirección: ${error.message}`);
+}
+
+/**
  * Cambia la comuna del cliente (`profiles.default_comuna_id`, ya existía
  * en el esquema). No es dato financiero: INSERT/UPDATE directo vía RLS
  * (`profiles_update_own`), igual que el resto de esta cuenta.

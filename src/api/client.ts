@@ -27,6 +27,8 @@ export {
   getPaymentMethods,
   getAddresses,
   createAddress,
+  setDefaultAddress,
+  deleteAddress,
   updateDefaultComuna,
 } from "./account";
 export type { CreateAddressInput } from "./account";

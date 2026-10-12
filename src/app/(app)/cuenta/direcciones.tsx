@@ -6,19 +6,25 @@
 import React from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Check, MapPin, Plus } from "lucide-react-native";
-import { Card, Skeleton, StatusBadge, Text } from "@/theme/components.native";
+import { Check, Plus } from "lucide-react-native";
+import { Skeleton, Text } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
 import { layout, radius, space } from "@/theme/tokens";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { AddAddressSheet } from "@/components/AddAddressSheet";
-import { useAddresses } from "@/features/catalog/queries";
+import { AddressRow } from "@/components/AddressRow";
+import { useToast } from "@/theme/toast";
+import { useAddresses, useDeleteAddress, useSetDefaultAddress } from "@/features/catalog/queries";
 
 export default function Direcciones() {
   const c = useTheme();
+  const toast = useToast();
   const insets = useSafeAreaInsets();
   const addresses = useAddresses();
+  const setDefault = useSetDefaultAddress();
+  const remove = useDeleteAddress();
   const [sheet, setSheet] = React.useState(false);
+  const busyId = setDefault.isPending ? setDefault.variables : remove.isPending ? remove.variables : undefined;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
@@ -32,28 +38,15 @@ export default function Direcciones() {
           </>
         ) : (
           addresses.data?.map((a) => (
-            <Card key={a.id} style={{ flexDirection: "row", alignItems: "flex-start", gap: space[3], padding: space[3] }}>
-              <View
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: radius.card,
-                  backgroundColor: c.primarySubtle,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <MapPin size={20} color={c.primarySubtleForeground} strokeWidth={2} />
-              </View>
-              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
-                  <Text variant="title" style={{ fontSize: 15 }}>{a.label ?? "Dirección"}</Text>
-                  {a.isDefault ? <StatusBadge tone="success">Predeterminada</StatusBadge> : null}
-                </View>
-                <Text variant="bodySm">{a.line}</Text>
-                <Text variant="caption" tone="muted">{a.detail}</Text>
-              </View>
-            </Card>
+            <AddressRow
+              key={a.id}
+              address={a}
+              busy={busyId === a.id}
+              onSetDefault={() =>
+                setDefault.mutate(a.id, { onError: () => toast("No pudimos cambiar la predeterminada") })
+              }
+              onDelete={() => remove.mutate(a.id, { onError: () => toast("No pudimos eliminar la dirección") })}
+            />
           ))
         )}
 

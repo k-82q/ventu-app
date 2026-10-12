@@ -97,6 +97,8 @@ export interface MaestroVisit {
   /** Móvil del cliente para coordinar la visita; vacío si no lo dejó. */
   clientPhone: string;
   address: string;
+  /** ISO timestamp crudo (`bookings.scheduled_at`); úsalo para agrupar por día. */
+  scheduledAt: string;
   slotLabel: string;
   serviceName: string;
   status: "en_route" | "confirmed";

@@ -5,6 +5,26 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-55 · Edge Function `payment-checkout`: inicia el cobro de una reserva
+  (ADR-002, comercio único — Ventu es el único merchant frente al PSP, sin
+  Split 1:1 ni OAuth de vendedor). El monto nunca se acepta del cliente: la
+  RPC `create_payment_checkout` (`security definer`) lo calcula desde
+  `services.price_clp` vía join con la reserva, bajo el mismo patrón de
+  idempotencia y lock de fila que `transition_booking` (OBS-30) y
+  `confirm_service_completion` (OBS-67). Rechaza con código claro una
+  reserva no elegible (`BOOKING_NOT_PAYABLE`, estado distinto de
+  `requested`/`accepted`) o ya con pago iniciado (`PAYMENT_ALREADY_STARTED`,
+  `payment_status` distinto de `not_started`), y registra la fila en
+  `payments` (OBS-50) en `status = 'pending'` antes de tocar el PSP. El
+  cliente del PSP vive detrás de una interfaz inyectable
+  (`payment-checkout/psp-client.ts`, `createOrder()`); Mercado Pago aún no
+  está validado en sandbox (fuera de esta historia), así que por ahora es un
+  stub documentado como `TODO(OBS-55)` — el resto de la función (monto,
+  idempotencia, elegibilidad, registro en `payments`) no depende de eso y
+  está probado —
+  `20261012110000_obs55_payment_checkout.sql`,
+  `supabase/functions/payment-checkout/`,
+  `supabase/functions/tests/payment-checkout.test.ts`.
 - OBS-52 · `support_cases` gana una máquina de estados más fina (`open →
   awaiting_user | awaiting_provider | under_review → resolved → closed`,
   antes un único `in_review`) y `payout_hold` (lo consumirá otra historia

@@ -5,6 +5,27 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-52 · `support_cases` gana una máquina de estados más fina (`open →
+  awaiting_user | awaiting_provider | under_review → resolved → closed`,
+  antes un único `in_review`) y `payout_hold` (lo consumirá otra historia
+  para frenar la liberación de custodia; aquí solo se modela). RLS ya
+  cubría participantes del booking; se agrega el rol soporte/admin
+  (`is_admin()`, ya existente) para leer y mutar cualquier caso. Evoluciona
+  las tablas ya desplegadas y compartidas con la web (`support_cases`,
+  `case_messages`, `case_attachments`) en vez de crear tablas nuevas —
+  `20261012100000_obs52_support_case_states.sql`, prueba pgTAP de
+  aislamiento y de la máquina de estados en
+  `supabase/tests/support-cases.sql`.
+- OBS-53 · Tabla `service_confirmations`: ciclo de vida del código de
+  conformidad que libera la custodia (`not_requested → pending →
+  confirmed`, salidas `expired`/`blocked_by_case`/`admin_resolved`). El
+  código se guarda solo como `code_hash` + `code_salt` (R-01); un índice
+  único parcial garantiza como mucho una confirmación activa por reserva;
+  la escritura es exclusiva de `service_role` y ni siquiera el hash es
+  legible por `authenticated` (privilegios por columna, mismo patrón que
+  `payment_events`) —
+  `20261012100100_obs53_service_confirmations.sql`,
+  `supabase/tests/service-confirmations.sql`.
 - Direcciones del cliente: ahora se puede marcar una dirección existente como
   predeterminada y eliminarla, no solo agregar. Las políticas RLS
   `addresses_update_own`/`addresses_delete_own` ya existían sin usar.

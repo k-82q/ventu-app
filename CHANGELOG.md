@@ -17,15 +17,34 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   aislamiento y de la máquina de estados en
   `supabase/tests/support-cases.sql`.
 - OBS-53 · Tabla `service_confirmations`: ciclo de vida del código de
-  conformidad que libera la custodia (`not_requested → pending →
-  confirmed`, salidas `expired`/`blocked_by_case`/`admin_resolved`). El
-  código se guarda solo como `code_hash` + `code_salt` (R-01); un índice
-  único parcial garantiza como mucho una confirmación activa por reserva;
-  la escritura es exclusiva de `service_role` y ni siquiera el hash es
-  legible por `authenticated` (privilegios por columna, mismo patrón que
-  `payment_events`) —
+  conformidad que libera la custodia (`pending → confirmed | expired |
+  locked`, append-only — ni siquiera `service_role` puede borrar una fila,
+  solo mutar `status`/`failed_attempts`). Reemplaza a `completion_codes`,
+  un scaffold del esquema original sin ninguna Edge Function que lo usara
+  y cuya RLS exponía el hash al proveedor. El código se guarda solo como
+  `code_hash` (R-01, sin columna de sal separada: el pepper vive en la
+  Edge Function); un índice único parcial garantiza como mucho una
+  confirmación `pending` por reserva; la escritura es exclusiva de
+  `service_role` y ni el hash ni el resto de la fila son legibles por
+  `authenticated` (mismo patrón que `payment_events`) —
   `20261012100100_obs53_service_confirmations.sql`,
   `supabase/tests/service-confirmations.sql`.
+- OBS-62 + OBS-67 · Edge Functions `request-completion` y
+  `confirm-completion`: el proveedor pide el código de término (CSPRNG,
+  solo si el booking está `in_progress`), el cliente lo recibe por
+  notificación (nueva plantilla `service_confirmation.requested` en el
+  outbox de OBS-33) y lo valida con comparación en tiempo constante. Error
+  genérico sin distinguir código incorrecto/expirado/bloqueado; 5 intentos
+  fallidos bloquean (`status = 'locked'`) y marcan
+  `bookings.confirmation_status = 'blocked_by_case'`. Dos RPC
+  `security definer` (`request_service_confirmation`,
+  `confirm_service_completion`) concentran la mutación bajo lock de fila,
+  mismo patrón de idempotencia que `booking-transition` —
+  `supabase/functions/request-completion/`,
+  `supabase/functions/confirm-completion/`,
+  `supabase/functions/confirmation-codes/crypto.ts`,
+  `20261012100200_obs62_request_service_confirmation.sql`,
+  `20261012100300_obs67_confirm_service_completion.sql`.
 - Direcciones del cliente: ahora se puede marcar una dirección existente como
   predeterminada y eliminarla, no solo agregar. Las políticas RLS
   `addresses_update_own`/`addresses_delete_own` ya existían sin usar.

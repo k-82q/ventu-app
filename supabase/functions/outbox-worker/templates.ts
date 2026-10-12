@@ -1,4 +1,5 @@
 type BookingPayload = { booking_id?: unknown; to_status?: unknown };
+type ServiceConfirmationPayload = { booking_id?: unknown; code?: unknown };
 
 export type NotificationTemplate = {
   kind: "booking";
@@ -44,4 +45,35 @@ export function renderBookingTemplate(
     body: copy[1],
     deeplink: `/reserva/${payload.booking_id}`,
   };
+}
+
+export function renderServiceConfirmationTemplate(
+  templateKey: string,
+  payload: ServiceConfirmationPayload,
+): NotificationTemplate {
+  if (templateKey !== "service_confirmation.requested") {
+    throw new Error("UNKNOWN_TEMPLATE");
+  }
+  if (
+    typeof payload.booking_id !== "string" ||
+    typeof payload.code !== "string"
+  ) {
+    throw new Error("INVALID_TEMPLATE_PAYLOAD");
+  }
+  return {
+    kind: "booking",
+    title: "Código de confirmación",
+    body: `Comparte este código con tu maestro al terminar el servicio: ${payload.code}`,
+    deeplink: `/reserva/${payload.booking_id}`,
+  };
+}
+
+export function renderTemplate(
+  templateKey: string,
+  payload: Record<string, unknown>,
+): NotificationTemplate {
+  if (templateKey.startsWith("service_confirmation.")) {
+    return renderServiceConfirmationTemplate(templateKey, payload);
+  }
+  return renderBookingTemplate(templateKey, payload);
 }

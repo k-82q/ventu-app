@@ -25,6 +25,30 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   `20261012110000_obs55_payment_checkout.sql`,
   `supabase/functions/payment-checkout/`,
   `supabase/functions/tests/payment-checkout.test.ts`.
+- OBS-58 + OBS-59 + OBS-60 · Edge Function `payment-webhook`: valida la
+  notificación del PSP en tres capas sobre la misma función. Firma (OBS-58):
+  HMAC-SHA256 sobre el cuerpo crudo (`t=<unix>,v1=<hex>`, nunca sobre el JSON
+  reparseado), tolerancia de 5 min configurable
+  (`PAYMENT_WEBHOOK_TOLERANCE_SECONDS`) y secreto solo en
+  `PAYMENT_WEBHOOK_SECRET`; firma inválida o ausente nunca llega a tocar la
+  base. Dedupe (OBS-59): inserta en `payment_events` (OBS-51) por
+  `external_event_id`; un evento ya resuelto (`applied`/`duplicate`/
+  `ignored_stale`) responde 200 sin repetir efectos, uno sin resolver se
+  reintenta. Convergencia (OBS-60): `payments.status` avanza con un reductor
+  puro y determinista (rango de ciclo de vida + estados terminales que
+  siempre ganan) aplicado con CAS optimista sobre `payments` — un evento más
+  antiguo nunca degrada el estado y uno que llega tarde lo corrige solo, en
+  cualquier orden de llegada. Cada cambio de estado deja un
+  `payment_audit_events` (nueva tabla, append-only, mismo estilo que
+  `payment_events`/`service_confirmations`). ADR-002 (merchant of record): el
+  webhook solo confirma el pago del cliente hacia Ventu, nunca escribe
+  `release_pending`/`released` (eso es el flujo OTP, R-04) ni dispara payout
+  (OBS-84). `20261012100400_obs58_59_60_payment_webhook.sql`,
+  `supabase/functions/payment-webhook/`,
+  `supabase/functions/tests/payment-webhook.test.ts`. Pendiente: sin
+  Supabase CLI/Docker en este entorno no se pudo correr `make test-db`, así
+  que la migración no tiene su pgTAP (`supabase/tests/payment-webhook.sql`)
+  — queda para una pasada posterior.
 - OBS-52 · `support_cases` gana una máquina de estados más fina (`open →
   awaiting_user | awaiting_provider | under_review → resolved → closed`,
   antes un único `in_review`) y `payout_hold` (lo consumirá otra historia

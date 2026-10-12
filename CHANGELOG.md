@@ -5,6 +5,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Direcciones del cliente: ahora se puede marcar una dirección existente como
+  predeterminada y eliminarla, no solo agregar. Las políticas RLS
+  `addresses_update_own`/`addresses_delete_own` ya existían sin usar.
+  Nuevo `src/components/AddressRow.tsx`, `setDefaultAddress`/`deleteAddress`
+  en `src/api/account.ts` y sus hooks en `features/catalog/queries.ts`.
 - Explorar: búsqueda de maestros por oficio/nombre/servicio
   (`src/app/(app)/buscar.tsx`, `searchProviders`) y cambio real de comuna
   (`ComunaPickerSheet`, `profiles.default_comuna_id`, columna que ya existía
@@ -128,6 +133,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   de almacenamiento (P-16).
 
 ### Fixed
+- Agenda del maestro: el selector de día (Hoy/Mañana/Mié/Jue) era decorativo —
+  cambiar de pestaña no filtraba nada y el título de sección
+  ("Martes 9 de septiembre") estaba fijo en el código. Ahora `MaestroVisit`
+  expone `scheduledAt` (`src/api/bookings-api.ts`), los 4 días se calculan
+  desde la fecha real y las visitas se filtran por día seleccionado, con
+  estado vacío ("Sin visitas este día") cuando no hay ninguna.
 - Errores de lint de React Compiler: claves de idempotencia creadas en render
   (`Date.now()`/`Math.random()`), `setState` síncrono dentro de efectos (franja por
   defecto y preferencias de notificación) y lectura de ref en render en `toast`.

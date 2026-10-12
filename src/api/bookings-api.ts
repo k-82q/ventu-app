@@ -120,6 +120,7 @@ export async function getMaestroVisits(): Promise<MaestroVisit[]> {
       clientName,
       clientPhone: (client?.phone as string) ?? "",
       address: (addr?.line as string) ?? "",
+      scheduledAt: row.scheduled_at as string,
       slotLabel: formatSlot(
         row.scheduled_at as string,
         (providerProfiles?.[0]?.timezone as string) ?? DEFAULT_TIMEZONE,

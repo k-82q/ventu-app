@@ -71,3 +71,21 @@ export const useCreateAddress = () => {
     },
   });
 };
+
+export const useSetDefaultAddress = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.setDefaultAddress,
+    retry: false,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["addresses"] }),
+  });
+};
+
+export const useDeleteAddress = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.deleteAddress,
+    retry: false,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["addresses"] }),
+  });
+};

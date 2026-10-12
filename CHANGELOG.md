@@ -45,6 +45,26 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   `supabase/functions/confirmation-codes/crypto.ts`,
   `20261012100200_obs62_request_service_confirmation.sql`,
   `20261012100300_obs67_confirm_service_completion.sql`.
+- OBS-50: ledger de `payments` reconciliable
+  (`20261012000100_obs50_ledger_payments.sql`). `payments` ya existía desde
+  0002_schema.sql con un solo `amount_clp`; se reforma (no se crea de nuevo)
+  para que `gross_amount`, `platform_fee`, `processor_fee` y `provider_net`
+  sean `bigint` CLP conciliables (`provider_net = gross_amount - platform_fee
+  - processor_fee`, forzado con `check`), con unicidad por
+  `(booking_id, idempotency_key)` y un enum nuevo `payment_ledger_status`
+  (`not_started → … → released`, con salidas `failed`/`refunded`/`disputed`)
+  distinto de `bookings.payment_status`. `buy_order`/`psp_token` se
+  consolidan en un único `psp_reference` genérico — ADR-002 (merchant of
+  record, sin Split): Ventu nunca maneja tokens de vendedor ni OAuth de
+  terceros. La política de fila `payments_select_parts` ya existía
+  (restringe a los participantes de la reserva) pero exponía la fila
+  completa, incluido `raw` (payload crudo del PSP); ahora un `GRANT SELECT`
+  por columnas (mismo patrón que `profiles`/`payment_events`) le da a
+  `authenticated` solo los montos y el estado, nunca `psp_reference`,
+  `idempotency_key`, `psp` ni `raw`. Test pgTAP en
+  `supabase/tests/ledger-payments.sql`; se ajustó el fixture de
+  `supabase/tests/payment-events.sql` (OBS-51), que insertaba en `payments`
+  con la forma vieja (`amount_clp`).
 - Direcciones del cliente: ahora se puede marcar una dirección existente como
   predeterminada y eliminarla, no solo agregar. Las políticas RLS
   `addresses_update_own`/`addresses_delete_own` ya existían sin usar.

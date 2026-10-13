@@ -40,6 +40,9 @@ values
   ('76000000-0000-4000-8000-000000000006', '75000000-0000-4000-8000-000000000005', '71000000-0000-4000-8000-000000000001', '72000000-0000-4000-8000-000000000002', '2031-07-01T15:00:00Z', 1000),
   ('76000000-0000-4000-8000-000000000007', '75000000-0000-4000-8000-000000000005', '73000000-0000-4000-8000-000000000003', '72000000-0000-4000-8000-000000000002', '2031-07-02T15:00:00Z', 1000)
 on conflict (id) do nothing;
+update public.bookings
+set status = 'completed'
+where id = '76000000-0000-4000-8000-000000000007';
 
 set local role service_role;
 select is(
@@ -62,6 +65,30 @@ select is(
   )),
   '{cancelled}',
   'client receives only its own transitions'
+);
+select is(
+  (select count(*)::int from public.get_booking_permissions(
+    array['76000000-0000-4000-8000-000000000006'::uuid],
+    '72000000-0000-4000-8000-000000000002'::uuid
+  )),
+  1,
+  'provider receives its own booking permissions'
+);
+select is(
+  (select count(*)::int from public.get_booking_permissions(
+    array['76000000-0000-4000-8000-000000000006'::uuid],
+    '73000000-0000-4000-8000-000000000003'::uuid
+  )),
+  0,
+  'outsider receives no permissions'
+);
+select is(
+  (select allowed_transitions::text from public.get_booking_permissions(
+    array['76000000-0000-4000-8000-000000000007'::uuid],
+    '72000000-0000-4000-8000-000000000002'::uuid
+  )),
+  '{}',
+  'terminal bookings expose no transitions'
 );
 reset role;
 

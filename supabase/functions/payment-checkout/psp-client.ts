@@ -1,30 +1,86 @@
-// OBS-55: abstracción inyectable sobre el PSP. ADR-002 (merchant of record):
-// Ventu es el único comercio frente a Mercado Pago, sin Split ni OAuth de
-// vendedor, así que createOrder() solo necesita el monto ya calculado y
-// validado en DB (`create_payment_checkout`) y el id del pago para que el
-// PSP tenga su propia referencia.
-//
-// TODO(OBS-55): el sandbox de Mercado Pago todavía no está validado (acción
-// pendiente, fuera de esta historia). Reemplazar este stub por la
-// integración real contra la API de "preferences"
-// (POST /checkout/preferences), que devuelve `id` (orden) e `init_point`
-// (URL de checkout) — esta interfaz ya calza con esa forma para que el
-// resto de payment-checkout no cambie cuando llegue el cliente real.
+// Webpay Plus REST client. Credentials are read only inside the Edge Function.
 
 export type PspOrder = {
   orderId: string;
   checkoutUrl: string;
+  token: string;
+  url: string;
+  buyOrder: string;
+  sessionId: string;
 };
+
+export type PspResult = Record<string, unknown>;
 
 export type PspClient = {
-  createOrder(input: { paymentId: string; amountClp: number }): Promise<PspOrder>;
+  createOrder(input: { paymentId: string; amountClp: number; buyOrder: string }): Promise<PspOrder>;
+  commit(token: string): Promise<PspResult>;
+  status(token: string): Promise<PspResult>;
 };
 
-export const stubPspClient: PspClient = {
-  createOrder({ paymentId, amountClp }) {
-    return Promise.resolve({
-      orderId: `stub-${paymentId}`,
-      checkoutUrl: `https://sandbox.mercadopago.cl/checkout/stub/${paymentId}?amount=${amountClp}`,
+function required(name: string): string {
+  const value = Deno.env.get(name)?.trim();
+  if (!value) throw new Error(`MISSING_ENV_${name}`);
+  return value;
+}
+
+function apiBase(): string {
+  const environment = (Deno.env.get("WEBPAY_ENVIRONMENT") ?? "integration").toLowerCase();
+  if (environment === "integration") return "https://webpay3gint.transbank.cl/rswebpaytransaction/api/webpay/v1.2/transactions";
+  if (environment === "production") return "https://webpay3g.transbank.cl/rswebpaytransaction/api/webpay/v1.2/transactions";
+  throw new Error("INVALID_WEBPAY_ENVIRONMENT");
+}
+
+function headers(): HeadersInit {
+  return {
+    "Content-Type": "application/json",
+    "Tbk-Api-Key-Id": required("WEBPAY_COMMERCE_CODE"),
+    "Tbk-Api-Key-Secret": required("WEBPAY_API_KEY"),
+  };
+}
+
+async function request(path: string, init: RequestInit): Promise<PspResult> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const response = await fetch(`${apiBase()}${path}`, {
+      ...init,
+      headers: { ...headers(), ...(init.headers ?? {}) },
+      signal: controller.signal,
     });
+    const body = await response.json().catch(() => null);
+    if (!response.ok || !body || typeof body !== "object") throw new Error("WEBPAY_REQUEST_FAILED");
+    return body as PspResult;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function text(body: PspResult, key: string): string {
+  const value = body[key];
+  if (typeof value !== "string" || !value) throw new Error("WEBPAY_INVALID_RESPONSE");
+  return value;
+}
+
+export const webpayClient: PspClient = {
+  async createOrder({ paymentId, amountClp, buyOrder }) {
+    const sessionId = `vnt-${paymentId}`;
+    const body = await request("", {
+      method: "POST",
+      body: JSON.stringify({
+        buy_order: buyOrder,
+        session_id: sessionId,
+        amount: amountClp,
+        return_url: required("WEBPAY_RETURN_URL"),
+      }),
+    });
+    const token = text(body, "token");
+    const url = text(body, "url");
+    return { orderId: buyOrder, checkoutUrl: url, token, url, buyOrder, sessionId };
+  },
+  commit(token) {
+    return request(`/${encodeURIComponent(token)}`, { method: "PUT", body: "{}" });
+  },
+  status(token) {
+    return request(`/${encodeURIComponent(token)}`, { method: "GET" });
   },
 };

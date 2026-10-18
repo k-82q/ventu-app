@@ -1,38 +1,33 @@
-// OBS-55: inicia el checkout de una reserva (ADR-002, comercio único).
-// El monto nunca se acepta del cliente: `create_payment_checkout` lo
-// calcula server-side desde `services.price_clp` y es la única autoridad
-// sobre idempotencia y elegibilidad (ver la migración OBS-55). Esta capa
-// solo valida forma, resuelve el actor desde el JWT y, una vez que la RPC
-// confirma el pago, llama al PSP (stub, ver psp-client.ts).
+// OBS-55: Webpay Plus checkout. PostgreSQL is the authority for amount,
+// eligibility, ownership and the single PSP claim; this function never trusts
+// client-supplied money or identity fields.
 
 import { createClient } from "npm:@supabase/supabase-js@2.117.2";
-import { stubPspClient, type PspClient, type PspOrder } from "./psp-client.ts";
+import { webpayClient, type PspClient, type PspOrder, type PspResult } from "./psp-client.ts";
 
-export type CheckoutInput = {
-  bookingId: string;
-  actorId: string;
-  idempotencyKey: string;
-};
-
+export type CheckoutInput = { bookingId: string; actorId: string; idempotencyKey: string };
 export type CheckoutResult = {
   paymentId: string;
   bookingId: string;
   status: string;
   grossAmount: number;
+  pspReference: string;
+  pspClaimed: boolean;
 };
+type CommitInput = { action: "commit" | "status"; paymentId: string; token: string; actorId: string };
+type CommitContext = { paymentId: string; bookingId: string; status: string; grossAmount: number };
 
 type Dependencies = {
   verifyActor?: (request: Request) => Promise<string | null>;
   checkout?: (input: CheckoutInput) => Promise<CheckoutResult>;
   pspClient?: PspClient;
-  findExistingPspOrder?: (paymentId: string) => Promise<PspOrder | null>;
+  findExistingPspOrder?: (paymentId: string) => Promise<PspOrder | "claimed" | null>;
   attachPspReference?: (paymentId: string, order: PspOrder) => Promise<void>;
+  loadCommitContext?: (input: CommitInput) => Promise<CommitContext>;
+  recordCommitResult?: (input: CommitInput, result: PspResult) => Promise<string>;
 };
 
-const FORBIDDEN_FIELDS = [
-  "actorId", "actor_id", "p_actor_id", "userId", "user_id",
-  "amountClp", "amount_clp", "grossAmount", "gross_amount", "amount",
-];
+const FORBIDDEN_FIELDS = ["actorId", "actor_id", "p_actor_id", "userId", "user_id", "amountClp", "amount_clp", "grossAmount", "gross_amount", "amount"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, idempotency-key",
@@ -44,15 +39,25 @@ const corsHeaders = {
 function response(body: unknown, status: number): Response {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
 }
-
 function errorResponse(status: number, code: string, message: string): Response {
   return response({ ok: false, error: { code, message } }, status);
 }
+function rpcMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === "object" && "message" in error && typeof error.message === "string") return error.message;
+  return String(error);
+}
 
-function parseInput(body: unknown, idempotencyKey: string | null): Omit<CheckoutInput, "actorId"> {
+function parseInput(body: unknown, idempotencyKey: string | null): Omit<CheckoutInput, "actorId"> | Omit<CommitInput, "actorId"> {
   if (!body || typeof body !== "object") throw new Error("INVALID_INPUT");
   const input = body as Record<string, unknown>;
   if (FORBIDDEN_FIELDS.some((field) => field in input)) throw new Error("INVALID_INPUT");
+  if (input.action === "commit" || input.action === "status") {
+    if (typeof input.paymentId !== "string" || !UUID.test(input.paymentId) || typeof input.token !== "string" || !input.token.trim()) {
+      throw new Error("INVALID_INPUT");
+    }
+    return { action: input.action, paymentId: input.paymentId, token: input.token } as Omit<CommitInput, "actorId">;
+  }
   if (typeof input.bookingId !== "string" || !UUID.test(input.bookingId)) throw new Error("INVALID_INPUT");
   if (!idempotencyKey?.trim()) throw new Error("INVALID_IDEMPOTENCY_KEY");
   return { bookingId: input.bookingId, idempotencyKey };
@@ -63,74 +68,62 @@ async function verifyActor(request: Request): Promise<string | null> {
   if (!authorization.startsWith("Bearer ")) return null;
   const token = authorization.slice("Bearer ".length).trim();
   if (!token) return null;
-  const client = createClient(
-    Deno.env.get("SUPABASE_URL") ?? "",
-    Deno.env.get("SUPABASE_ANON_KEY") ?? "",
-  );
+  const client = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_ANON_KEY") ?? "");
   const { data, error } = await client.auth.getUser(token);
   return error ? null : data.user?.id ?? null;
 }
-
 function adminClient() {
-  return createClient(
-    Deno.env.get("SUPABASE_URL") ?? "",
-    Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
-  );
+  return createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
 }
 
 async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
   const { data, error } = await adminClient().rpc("create_payment_checkout", {
-    p_booking_id: input.bookingId,
-    p_actor_id: input.actorId,
-    p_idempotency_key: input.idempotencyKey,
+    p_booking_id: input.bookingId, p_actor_id: input.actorId, p_idempotency_key: input.idempotencyKey,
   });
   if (error) throw error;
   const row = Array.isArray(data) ? data[0] : data;
   if (!row) throw new Error("CHECKOUT_FAILED");
   return {
-    paymentId: row.payment_id,
-    bookingId: row.booking_id,
-    status: row.status,
-    grossAmount: Number(row.gross_amount),
+    paymentId: row.payment_id, bookingId: row.booking_id, status: row.status,
+    grossAmount: Number(row.gross_amount), pspReference: row.psp_reference, pspClaimed: row.psp_claimed === true,
   };
 }
 
-// Resuelve la RPC a nivel de fila (idempotencia por booking+key), pero no
-// evita que el mismo payment_id llegue dos veces hasta aquí (p. ej. un
-// reintento de red después de que la primera respuesta se perdió). Antes de
-// llamar al PSP, se comprueba si esa orden ya existe para no crear una
-// segunda orden de cobro con el PSP real.
-async function findExistingPspOrder(paymentId: string): Promise<PspOrder | null> {
-  const { data, error } = await adminClient()
-    .from("payments")
-    .select("psp_reference, raw")
-    .eq("id", paymentId)
-    .maybeSingle();
+async function findExistingPspOrder(paymentId: string): Promise<PspOrder | "claimed" | null> {
+  const { data, error } = await adminClient().from("payments").select("psp_reference, raw").eq("id", paymentId).maybeSingle();
   if (error) throw error;
-  if (!data?.psp_reference) return null;
-  const raw = (data.raw ?? {}) as Partial<PspOrder>;
-  return { orderId: data.psp_reference, checkoutUrl: raw.checkoutUrl ?? "" };
+  if (!data) return null;
+  const raw = (data.raw ?? {}) as Partial<PspOrder> & { webpay_state?: string };
+  if (raw.token && raw.url && raw.buyOrder && raw.sessionId) {
+    return { orderId: data.psp_reference, checkoutUrl: raw.url, token: raw.token, url: raw.url, buyOrder: raw.buyOrder, sessionId: raw.sessionId };
+  }
+  return raw.webpay_state === "claimed" ? "claimed" : null;
 }
 
 async function attachPspReference(paymentId: string, order: PspOrder): Promise<void> {
-  const { error } = await adminClient()
-    .from("payments")
-    .update({ psp_reference: order.orderId, raw: order })
-    .eq("id", paymentId)
-    .is("psp_reference", null);
+  const { error } = await adminClient().from("payments").update({ psp_reference: order.buyOrder, raw: order }).eq("id", paymentId).eq("psp_reference", order.buyOrder);
   if (error) throw error;
 }
 
-function rpcMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  if (error && typeof error === "object" && "message" in error) {
-    const message = (error as { message?: unknown }).message;
-    if (typeof message === "string") return message;
-  }
-  return String(error);
+async function loadCommitContext(input: CommitInput): Promise<CommitContext> {
+  const { data, error } = await adminClient().rpc("get_payment_checkout", {
+    p_payment_id: input.paymentId, p_actor_id: input.actorId, p_token: input.token,
+  });
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) throw new Error("PAYMENT_NOT_FOUND");
+  return { paymentId: row.payment_id, bookingId: row.booking_id, status: row.status, grossAmount: Number(row.gross_amount) };
 }
 
-function mapRpcError(error: unknown): { status: number; code: string; message: string } {
+async function recordCommitResult(input: CommitInput, result: PspResult): Promise<string> {
+  const { data, error } = await adminClient().rpc("record_payment_checkout_result", {
+    p_payment_id: input.paymentId, p_actor_id: input.actorId, p_token: input.token, p_result: result,
+  });
+  if (error) throw error;
+  return String(data);
+}
+
+function mapError(error: unknown): { status: number; code: string; message: string } {
   const message = rpcMessage(error);
   if (message.includes("BOOKING_NOT_FOUND")) return { status: 404, code: "BOOKING_NOT_FOUND", message: "Reserva no encontrada." };
   if (message.includes("BOOKING_FORBIDDEN")) return { status: 403, code: "FORBIDDEN", message: "No tienes permiso para esta reserva." };
@@ -138,53 +131,59 @@ function mapRpcError(error: unknown): { status: number; code: string; message: s
   if (message.includes("PAYMENT_ALREADY_STARTED")) return { status: 409, code: "PAYMENT_ALREADY_STARTED", message: "Esta reserva ya tiene un pago en curso." };
   if (message.includes("BOOKING_STATE_CONFLICT")) return { status: 409, code: "BOOKING_STATE_CONFLICT", message: "La reserva cambió antes de completar el pago." };
   if (message.includes("PAYMENT_IDEMPOTENCY_MISMATCH")) return { status: 409, code: "PAYMENT_IDEMPOTENCY_MISMATCH", message: "La clave ya fue usada con otra solicitud." };
+  if (message.includes("PAYMENT_RECONCILIATION_REQUIRED")) return { status: 409, code: "PAYMENT_RECONCILIATION_REQUIRED", message: "El pago está reservado y requiere reconciliación antes de reintentar." };
+  if (message.includes("PAYMENT_TOKEN_MISMATCH")) return { status: 403, code: "PAYMENT_TOKEN_MISMATCH", message: "El token no corresponde a este pago." };
   return { status: 500, code: "CHECKOUT_FAILED", message: "No se pudo iniciar el pago." };
 }
 
 export function createPaymentCheckoutHandler(dependencies: Dependencies = {}) {
   const authenticate = dependencies.verifyActor ?? verifyActor;
   const execute = dependencies.checkout ?? checkout;
-  const psp = dependencies.pspClient ?? stubPspClient;
+  const psp = dependencies.pspClient ?? webpayClient;
   const findExisting = dependencies.findExistingPspOrder ?? findExistingPspOrder;
   const attachReference = dependencies.attachPspReference ?? attachPspReference;
+  const loadContext = dependencies.loadCommitContext ?? loadCommitContext;
+  const recordResult = dependencies.recordCommitResult ?? recordCommitResult;
 
   return async (request: Request): Promise<Response> => {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
     if (request.method !== "POST") return errorResponse(400, "INVALID_METHOD", "Método no permitido.");
 
-    let input: Omit<CheckoutInput, "actorId">;
-    try {
-      input = parseInput(await request.json(), request.headers.get("Idempotency-Key"));
-    } catch (error) {
-      const code = rpcMessage(error);
-      return errorResponse(400, code === "INVALID_IDEMPOTENCY_KEY" ? code : "INVALID_INPUT", "Payload inválido.");
-    }
+    let input: ReturnType<typeof parseInput>;
+    try { input = parseInput(await request.json(), request.headers.get("Idempotency-Key")); }
+    catch (error) { const code = rpcMessage(error); return errorResponse(400, code === "INVALID_IDEMPOTENCY_KEY" ? code : "INVALID_INPUT", "Payload inválido."); }
 
     const actorId = await authenticate(request);
     if (!actorId) return errorResponse(401, "UNAUTHENTICATED", "Debes iniciar sesión.");
 
-    let result: CheckoutResult;
-    try {
-      result = await execute({ ...input, actorId });
-    } catch (error) {
-      const mapped = mapRpcError(error);
-      return errorResponse(mapped.status, mapped.code, mapped.message);
+    if ("action" in input) {
+      const actionInput = { ...input, actorId } as CommitInput;
+      try {
+        const context = await loadContext(actionInput);
+        const result = actionInput.action === "commit" ? await psp.commit(actionInput.token) : await psp.status(actionInput.token);
+        const status = await recordResult(actionInput, result);
+        return response({ ok: true, data: { ...context, status, pspResponse: result } }, 200);
+      } catch (error) { const mapped = mapError(error); return errorResponse(mapped.status, mapped.code, mapped.message); }
     }
 
-    const existing = await findExisting(result.paymentId);
-    const order = existing ?? await psp.createOrder({ paymentId: result.paymentId, amountClp: result.grossAmount });
-    if (!existing) await attachReference(result.paymentId, order);
+    let result: CheckoutResult;
+    try { result = await execute({ ...input, actorId } as CheckoutInput); }
+    catch (error) { const mapped = mapError(error); return errorResponse(mapped.status, mapped.code, mapped.message); }
 
-    return response({
-      ok: true,
-      data: {
-        paymentId: result.paymentId,
-        bookingId: result.bookingId,
-        status: result.status,
-        amountClp: result.grossAmount,
-        pspOrder: order,
-      },
-    }, 200);
+    try {
+      const existing = await findExisting(result.paymentId);
+      if (existing === "claimed" && !result.pspClaimed) return errorResponse(409, "PAYMENT_RECONCILIATION_REQUIRED", "El pago está reservado y requiere reconciliación antes de reintentar.");
+      if (!existing && !result.pspClaimed) return errorResponse(409, "PAYMENT_RECONCILIATION_REQUIRED", "El pago no tiene una orden Webpay persistida.");
+      const order = existing && existing !== "claimed"
+        ? existing
+        : await psp.createOrder({ paymentId: result.paymentId, amountClp: result.grossAmount, buyOrder: result.pspReference });
+      if (!order.token || !order.url || !order.checkoutUrl) throw new Error("WEBPAY_INVALID_RESPONSE");
+      if (!existing || existing === "claimed") await attachReference(result.paymentId, order);
+      return response({ ok: true, data: { paymentId: result.paymentId, bookingId: result.bookingId, status: result.status, amountClp: result.grossAmount, pspOrder: order } }, 200);
+    } catch (error) {
+      const mapped = mapError(error);
+      return errorResponse(mapped.code === "CHECKOUT_FAILED" ? 503 : mapped.status, mapped.code === "CHECKOUT_FAILED" ? "PSP_UNCERTAIN" : mapped.code, mapped.code === "CHECKOUT_FAILED" ? "La respuesta de Webpay quedó incierta; requiere reconciliación." : mapped.message);
+    }
   };
 }
 

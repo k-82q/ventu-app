@@ -1,0 +1,52 @@
+select no_plan();
+
+insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at)
+values
+  ('81000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'obs55-client@example.test', '', now()),
+  ('82000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'obs55-provider@example.test', '', now())
+on conflict (id) do nothing;
+insert into public.profiles (id, full_name, is_provider)
+values
+  ('81000000-0000-4000-8000-000000000001', 'OBS55 Client', false),
+  ('82000000-0000-4000-8000-000000000002', 'OBS55 Provider', true)
+on conflict (id) do nothing;
+insert into public.provider_profiles (profile_id, trade, timezone)
+values ('82000000-0000-4000-8000-000000000002', 'OBS55 Provider', 'America/Santiago')
+on conflict (profile_id) do update set timezone = excluded.timezone;
+insert into public.categories (id, slug, name, is_active)
+values ('83000000-0000-4000-8000-000000000003', 'obs55-test', 'OBS55 Test', true)
+on conflict (id) do nothing;
+insert into public.services (id, provider_id, category_id, title, price_clp, is_active)
+values ('84000000-0000-4000-8000-000000000004', '82000000-0000-4000-8000-000000000002', '83000000-0000-4000-8000-000000000003', 'OBS55 Test Service', 42000, true)
+on conflict (id) do nothing;
+insert into public.availability (provider_id, weekday, start_time, end_time)
+select '82000000-0000-4000-8000-000000000002', weekday::smallint, '00:00', '23:59'
+from generate_series(0, 6) weekday
+on conflict do nothing;
+insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, amount_clp)
+values ('85000000-0000-4000-8000-000000000005', '84000000-0000-4000-8000-000000000004', '81000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000002', '2032-01-01T15:00:00Z', 999)
+on conflict (id) do nothing;
+
+select ok(has_function_privilege('authenticated', 'public.create_payment_checkout(uuid, uuid, text)', 'execute') = false, 'authenticated cannot call checkout RPC');
+set role service_role;
+select is((select gross_amount::int from public.create_payment_checkout('85000000-0000-4000-8000-000000000005', '81000000-0000-4000-8000-000000000001', 'obs55-key-1')), 42000, 'amount comes from the service price, not bookings.amount_clp');
+select is((select psp from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), 'webpay', 'payment uses Webpay as the only PSP');
+select ok((select psp_reference like 'VNT-%' from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), 'buy_order is reserved before the external call');
+select is((select raw->>'webpay_state' from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), 'claimed', 'external claim is durable before network I/O');
+select is((select count(*)::int from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), 1, 'one payment row is created');
+select is((select payment_id from public.create_payment_checkout('85000000-0000-4000-8000-000000000005', '81000000-0000-4000-8000-000000000001', 'obs55-key-1')), (select id from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), 'repeating the key returns the same payment');
+select throws_ok($$select public.create_payment_checkout('85000000-0000-4000-8000-000000000005', '81000000-0000-4000-8000-000000000001', 'obs55-key-2')$$, 'P0001', 'PAYMENT_ALREADY_STARTED', 'a second key cannot start another payment');
+select is((select count(*)::int from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), 1, 'a second key does not create a second payment');
+select throws_ok($$select public.get_payment_checkout((select id from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), '81000000-0000-4000-8000-000000000001', 'wrong-token')$$, 'P0001', 'PAYMENT_TOKEN_MISMATCH', 'commit requires the stored Webpay token');
+reset role;
+
+delete from public.booking_events where booking_id = '85000000-0000-4000-8000-000000000005';
+delete from public.idempotency_keys where key like 'obs55-key-%';
+delete from public.payments where booking_id = '85000000-0000-4000-8000-000000000005';
+delete from public.bookings where id = '85000000-0000-4000-8000-000000000005';
+delete from public.services where id = '84000000-0000-4000-8000-000000000004';
+delete from public.categories where id = '83000000-0000-4000-8000-000000000003';
+delete from public.profiles where id in ('81000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000002');
+delete from auth.users where id in ('81000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000002');
+
+select * from finish();

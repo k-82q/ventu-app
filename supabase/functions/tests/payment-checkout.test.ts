@@ -15,11 +15,17 @@ const result: CheckoutResult = {
   bookingId: BOOKING_ID,
   status: "pending",
   grossAmount: 32000,
+  pspReference: "VNT-63000000000040008000000001",
+  pspClaimed: true,
 };
 
 const order: PspOrder = {
   orderId: `stub-${PAYMENT_ID}`,
   checkoutUrl: `https://sandbox.mercadopago.cl/checkout/stub/${PAYMENT_ID}`,
+  token: "token-1",
+  url: `https://webpay3gint.transbank.cl/webpayserver/initTransaction`,
+  buyOrder: result.pspReference,
+  sessionId: `vnt-${PAYMENT_ID}`,
 };
 
 function request(body: unknown, headers: Record<string, string> = {}) {
@@ -32,12 +38,12 @@ function request(body: unknown, headers: Record<string, string> = {}) {
 
 function deps(overrides: {
   checkout?: (input: CheckoutInput) => Promise<CheckoutResult>;
-  findExistingPspOrder?: (paymentId: string) => Promise<PspOrder | null>;
+  findExistingPspOrder?: (paymentId: string) => Promise<PspOrder | "claimed" | null>;
 } = {}) {
   return {
     verifyActor: () => Promise.resolve(ACTOR_ID),
     checkout: overrides.checkout ?? (() => Promise.resolve(result)),
-    pspClient: { createOrder: () => Promise.resolve(order) },
+    pspClient: { createOrder: () => Promise.resolve(order), commit: () => Promise.resolve({}), status: () => Promise.resolve({}) },
     findExistingPspOrder: overrides.findExistingPspOrder ?? (() => Promise.resolve(null)),
     attachPspReference: () => Promise.resolve(),
   };
@@ -122,7 +128,7 @@ Deno.test("idempotency (OBS-55 regression): a retry whose payment already has a 
   const handler = createPaymentCheckoutHandler({
     verifyActor: () => Promise.resolve(ACTOR_ID),
     checkout: () => Promise.resolve(result),
-    pspClient: { createOrder: () => { calls.psp += 1; return Promise.resolve(order); } },
+    pspClient: { createOrder: () => { calls.psp += 1; return Promise.resolve(order); }, commit: () => Promise.resolve({}), status: () => Promise.resolve({}) },
     findExistingPspOrder: () => Promise.resolve(order),
     attachPspReference: () => { calls.attach += 1; return Promise.resolve(); },
   });
@@ -140,7 +146,7 @@ Deno.test("persists the full PSP order (not just the reference) so a later retry
   const handler = createPaymentCheckoutHandler({
     verifyActor: () => Promise.resolve(ACTOR_ID),
     checkout: () => Promise.resolve(result),
-    pspClient: { createOrder: () => Promise.resolve(order) },
+    pspClient: { createOrder: () => Promise.resolve(order), commit: () => Promise.resolve({}), status: () => Promise.resolve({}) },
     findExistingPspOrder: () => Promise.resolve(null),
     attachPspReference: (paymentId, pspOrder) => {
       attached = { paymentId, order: pspOrder };
@@ -194,13 +200,75 @@ Deno.test("never calls the PSP when the booking fails eligibility or idempotency
   const handler = createPaymentCheckoutHandler({
     verifyActor: () => Promise.resolve(ACTOR_ID),
     checkout: () => Promise.reject({ message: "BOOKING_NOT_PAYABLE", code: "P0001" }),
-    pspClient: { createOrder: () => { pspCalled = true; return Promise.resolve(order); } },
+    pspClient: { createOrder: () => { pspCalled = true; return Promise.resolve(order); }, commit: () => Promise.resolve({}), status: () => Promise.resolve({}) },
     attachPspReference: () => Promise.resolve(),
   });
 
   await handler(request({ bookingId: BOOKING_ID }));
 
   assertEquals(pspCalled, false);
+});
+
+Deno.test("a second request seeing the durable claim never starts another Webpay order", async () => {
+  let pspCalls = 0;
+  let first = true;
+  const handler = createPaymentCheckoutHandler({
+    verifyActor: () => Promise.resolve(ACTOR_ID),
+    checkout: () => Promise.resolve({ ...result, pspClaimed: first ? (first = false, true) : false }),
+    findExistingPspOrder: () => Promise.resolve("claimed"),
+    pspClient: {
+      createOrder: () => { pspCalls += 1; return Promise.resolve(order); },
+      commit: () => Promise.resolve({}),
+      status: () => Promise.resolve({}),
+    },
+    attachPspReference: () => Promise.resolve(),
+  });
+
+  const responses = await Promise.all([
+    handler(request({ bookingId: BOOKING_ID })),
+    handler(request({ bookingId: BOOKING_ID })),
+  ]);
+  assertEquals(responses.map((response) => response.status).sort(), [200, 409]);
+  assertEquals(pspCalls, 1);
+});
+
+Deno.test("an uncertain PSP timeout is conservative and cannot be retried as a new order", async () => {
+  let pspCalls = 0;
+  let first = true;
+  const handler = createPaymentCheckoutHandler({
+    verifyActor: () => Promise.resolve(ACTOR_ID),
+    checkout: () => Promise.resolve({ ...result, pspClaimed: first ? (first = false, true) : false }),
+    findExistingPspOrder: () => Promise.resolve("claimed"),
+    pspClient: {
+      createOrder: () => { pspCalls += 1; return Promise.reject(new Error("timeout")); },
+      commit: () => Promise.resolve({}),
+      status: () => Promise.resolve({}),
+    },
+  });
+
+  const firstResponse = await handler(request({ bookingId: BOOKING_ID }));
+  const retryResponse = await handler(request({ bookingId: BOOKING_ID }));
+  assertEquals(firstResponse.status, 503);
+  assertEquals((await retryResponse.json()).error.code, "PAYMENT_RECONCILIATION_REQUIRED");
+  assertEquals(pspCalls, 1);
+});
+
+Deno.test("commit and status use the stored token and persist the PSP result", async () => {
+  const actions: string[] = [];
+  const handler = createPaymentCheckoutHandler({
+    verifyActor: () => Promise.resolve(ACTOR_ID),
+    loadCommitContext: () => Promise.resolve({ paymentId: PAYMENT_ID, bookingId: BOOKING_ID, status: "pending", grossAmount: 32000 }),
+    recordCommitResult: (input, value) => { actions.push(`${input.action}:${String(value.status)}`); return Promise.resolve("authorized_or_held"); },
+    pspClient: {
+      createOrder: () => Promise.resolve(order),
+      commit: () => Promise.resolve({ status: "AUTHORIZED", response_code: 0 }),
+      status: () => Promise.resolve({ status: "AUTHORIZED", response_code: 0 }),
+    },
+  });
+
+  assertEquals((await handler(request({ action: "commit", paymentId: PAYMENT_ID, token: "token-1" }))).status, 200);
+  assertEquals((await handler(request({ action: "status", paymentId: PAYMENT_ID, token: "token-1" }))).status, 200);
+  assertEquals(actions, ["commit:AUTHORIZED", "status:AUTHORIZED"]);
 });
 
 Deno.test("returns 401 when the JWT does not identify an actor", async () => {

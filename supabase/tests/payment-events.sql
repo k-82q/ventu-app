@@ -41,6 +41,9 @@ on conflict (id) do nothing;
 insert into public.profiles (id, full_name, is_provider)
 values ('51000000-0000-4000-8000-000000000001', 'OBS51 Fixture', false)
 on conflict (id) do nothing;
+insert into public.provider_profiles (profile_id, trade, timezone)
+values ('51000000-0000-4000-8000-000000000001', 'OBS51 Fixture', 'America/Santiago')
+on conflict (profile_id) do update set timezone = excluded.timezone;
 insert into public.categories (id, slug, name)
 values ('51000000-0000-4000-8000-000000000002', 'obs51-test', 'OBS51 Test')
 on conflict (id) do nothing;
@@ -49,6 +52,10 @@ values ('51000000-0000-4000-8000-000000000003',
   '51000000-0000-4000-8000-000000000001',
   '51000000-0000-4000-8000-000000000002', 'OBS51 Test Service', 1000)
 on conflict (id) do nothing;
+insert into public.availability (provider_id, weekday, start_time, end_time)
+select '51000000-0000-4000-8000-000000000001', weekday::smallint, '00:00', '23:59'
+from generate_series(0, 6) weekday
+on conflict do nothing;
 insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, amount_clp)
 values ('51000000-0000-4000-8000-000000000004',
   '51000000-0000-4000-8000-000000000003',

@@ -101,8 +101,13 @@ async function findExistingPspOrder(paymentId: string): Promise<PspOrder | "clai
 }
 
 async function attachPspReference(paymentId: string, order: PspOrder): Promise<void> {
-  const { error } = await adminClient().from("payments").update({ psp_reference: order.buyOrder, raw: order }).eq("id", paymentId).eq("psp_reference", order.buyOrder);
+  const { data, error } = await adminClient().rpc("attach_payment_psp_order", {
+    p_payment_id: paymentId,
+    p_order: order,
+  });
   if (error) throw error;
+  const rows = Array.isArray(data) ? data : data ? [data] : [];
+  if (rows.length !== 1 || rows[0]?.payment_id !== paymentId) throw new Error("PSP_PERSISTENCE_CONFLICT");
 }
 
 async function loadCommitContext(input: CommitInput): Promise<CommitContext> {
@@ -133,6 +138,8 @@ function mapError(error: unknown): { status: number; code: string; message: stri
   if (message.includes("PAYMENT_IDEMPOTENCY_MISMATCH")) return { status: 409, code: "PAYMENT_IDEMPOTENCY_MISMATCH", message: "La clave ya fue usada con otra solicitud." };
   if (message.includes("PAYMENT_RECONCILIATION_REQUIRED")) return { status: 409, code: "PAYMENT_RECONCILIATION_REQUIRED", message: "El pago está reservado y requiere reconciliación antes de reintentar." };
   if (message.includes("PAYMENT_TOKEN_MISMATCH")) return { status: 403, code: "PAYMENT_TOKEN_MISMATCH", message: "El token no corresponde a este pago." };
+  if (message.includes("PSP_PERSISTENCE_CONFLICT")) return { status: 503, code: "PSP_PERSISTENCE_CONFLICT", message: "No se pudo confirmar la persistencia del pago." };
+  if (message.includes("PAYMENT_RESULT_")) return { status: 502, code: "PAYMENT_RESULT_INVALID", message: "La respuesta de Webpay no coincide con el pago." };
   return { status: 500, code: "CHECKOUT_FAILED", message: "No se pudo iniciar el pago." };
 }
 

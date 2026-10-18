@@ -253,6 +253,25 @@ Deno.test("an uncertain PSP timeout is conservative and cannot be retried as a n
   assertEquals(pspCalls, 1);
 });
 
+Deno.test("does not return a successful order when PostgreSQL cannot persist it", async () => {
+  const handler = createPaymentCheckoutHandler({
+    verifyActor: () => Promise.resolve(ACTOR_ID),
+    checkout: () => Promise.resolve({ ...result, pspClaimed: true }),
+    findExistingPspOrder: () => Promise.resolve("claimed"),
+    pspClient: {
+      createOrder: () => Promise.resolve(order),
+      commit: () => Promise.resolve({}),
+      status: () => Promise.resolve({}),
+    },
+    attachPspReference: () => Promise.reject(new Error("PSP_PERSISTENCE_CONFLICT")),
+  });
+
+  const response = await handler(request({ bookingId: BOOKING_ID }));
+  const body = await response.json();
+  assertEquals(response.status, 503);
+  assertEquals(body.error.code, "PSP_PERSISTENCE_CONFLICT");
+});
+
 Deno.test("commit and status use the stored token and persist the PSP result", async () => {
   const actions: string[] = [];
   const handler = createPaymentCheckoutHandler({
@@ -269,6 +288,24 @@ Deno.test("commit and status use the stored token and persist the PSP result", a
   assertEquals((await handler(request({ action: "commit", paymentId: PAYMENT_ID, token: "token-1" }))).status, 200);
   assertEquals((await handler(request({ action: "status", paymentId: PAYMENT_ID, token: "token-1" }))).status, 200);
   assertEquals(actions, ["commit:AUTHORIZED", "status:AUTHORIZED"]);
+});
+
+Deno.test("rejects an inconsistent Webpay result without reporting a paid checkout", async () => {
+  const handler = createPaymentCheckoutHandler({
+    verifyActor: () => Promise.resolve(ACTOR_ID),
+    loadCommitContext: () => Promise.resolve({ paymentId: PAYMENT_ID, bookingId: BOOKING_ID, status: "pending", grossAmount: 32000 }),
+    recordCommitResult: () => Promise.reject(new Error("PAYMENT_RESULT_AMOUNT_MISMATCH")),
+    pspClient: {
+      createOrder: () => Promise.resolve(order),
+      commit: () => Promise.resolve({ status: "AUTHORIZED", response_code: 0, amount: 32001 }),
+      status: () => Promise.resolve({}),
+    },
+  });
+
+  const response = await handler(request({ action: "commit", paymentId: PAYMENT_ID, token: "token-1" }));
+  const body = await response.json();
+  assertEquals(response.status, 502);
+  assertEquals(body.error.code, "PAYMENT_RESULT_INVALID");
 });
 
 Deno.test("returns 401 when the JWT does not identify an actor", async () => {

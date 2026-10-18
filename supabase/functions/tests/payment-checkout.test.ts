@@ -21,7 +21,7 @@ const result: CheckoutResult = {
 
 const order: PspOrder = {
   orderId: `stub-${PAYMENT_ID}`,
-  checkoutUrl: `https://sandbox.mercadopago.cl/checkout/stub/${PAYMENT_ID}`,
+  checkoutUrl: "https://webpay3gint.transbank.cl/webpayserver/initTransaction",
   token: "token-1",
   url: `https://webpay3gint.transbank.cl/webpayserver/initTransaction`,
   buyOrder: result.pspReference,

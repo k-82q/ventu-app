@@ -160,4 +160,37 @@ select is(
   'repeated notification inserts converge to one row'
 );
 
+-- ── Fix OBS-51/58-60: resolver payment_id desde un evento en cuarentena ────
+select ok(
+  has_column_privilege('service_role', 'public.payment_events', 'payment_id', 'UPDATE'),
+  'service_role can update payment_id (granted in 20261012100400)'
+);
+
+insert into public.payment_events(external_event_id, payload_hash, result)
+values (format('%squarantined', current_setting('obs51.prefix')), repeat('9', 64), 'quarantined');
+
+select lives_ok(
+  format(
+    $$update public.payment_events set payment_id = %L, result = 'applied', processed_at = now()
+      where external_event_id = %L$$,
+    '51000000-0000-4000-8000-000000000005',
+    format('%squarantined', current_setting('obs51.prefix'))
+  ),
+  'resolving payment_id from null to a real payment is allowed (the OBS-51 bug)'
+);
+select is(
+  (select payment_id from public.payment_events
+    where external_event_id = format('%squarantined', current_setting('obs51.prefix'))),
+  '51000000-0000-4000-8000-000000000005'::uuid,
+  'payment_id was actually persisted'
+);
+select throws_ok(
+  format(
+    $$update public.payment_events set payment_id = gen_random_uuid()
+      where external_event_id = %L$$,
+    format('%squarantined', current_setting('obs51.prefix'))
+  ),
+  null, null, 'once resolved, payment_id is immutable again'
+);
+
 select * from finish();

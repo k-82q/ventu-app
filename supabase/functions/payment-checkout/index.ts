@@ -25,6 +25,7 @@ type Dependencies = {
   verifyActor?: (request: Request) => Promise<string | null>;
   checkout?: (input: CheckoutInput) => Promise<CheckoutResult>;
   pspClient?: PspClient;
+  findExistingPspOrder?: (paymentId: string) => Promise<PspOrder | null>;
   attachPspReference?: (paymentId: string, order: PspOrder) => Promise<void>;
 };
 
@@ -94,10 +95,27 @@ async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
   };
 }
 
+// Resuelve la RPC a nivel de fila (idempotencia por booking+key), pero no
+// evita que el mismo payment_id llegue dos veces hasta aquí (p. ej. un
+// reintento de red después de que la primera respuesta se perdió). Antes de
+// llamar al PSP, se comprueba si esa orden ya existe para no crear una
+// segunda orden de cobro con el PSP real.
+async function findExistingPspOrder(paymentId: string): Promise<PspOrder | null> {
+  const { data, error } = await adminClient()
+    .from("payments")
+    .select("psp_reference, raw")
+    .eq("id", paymentId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data?.psp_reference) return null;
+  const raw = (data.raw ?? {}) as Partial<PspOrder>;
+  return { orderId: data.psp_reference, checkoutUrl: raw.checkoutUrl ?? "" };
+}
+
 async function attachPspReference(paymentId: string, order: PspOrder): Promise<void> {
   const { error } = await adminClient()
     .from("payments")
-    .update({ psp_reference: order.orderId })
+    .update({ psp_reference: order.orderId, raw: order })
     .eq("id", paymentId)
     .is("psp_reference", null);
   if (error) throw error;
@@ -127,6 +145,7 @@ export function createPaymentCheckoutHandler(dependencies: Dependencies = {}) {
   const authenticate = dependencies.verifyActor ?? verifyActor;
   const execute = dependencies.checkout ?? checkout;
   const psp = dependencies.pspClient ?? stubPspClient;
+  const findExisting = dependencies.findExistingPspOrder ?? findExistingPspOrder;
   const attachReference = dependencies.attachPspReference ?? attachPspReference;
 
   return async (request: Request): Promise<Response> => {
@@ -152,8 +171,9 @@ export function createPaymentCheckoutHandler(dependencies: Dependencies = {}) {
       return errorResponse(mapped.status, mapped.code, mapped.message);
     }
 
-    const order = await psp.createOrder({ paymentId: result.paymentId, amountClp: result.grossAmount });
-    await attachReference(result.paymentId, order);
+    const existing = await findExisting(result.paymentId);
+    const order = existing ?? await psp.createOrder({ paymentId: result.paymentId, amountClp: result.grossAmount });
+    if (!existing) await attachReference(result.paymentId, order);
 
     return response({
       ok: true,

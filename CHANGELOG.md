@@ -248,6 +248,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   de almacenamiento (P-16).
 
 ### Fixed
+- OBS-55 · `payment-checkout` llamaba a `psp.createOrder()` sin condición en
+  cada reintento, aunque la RPC `create_payment_checkout` ya había resuelto
+  la idempotencia a nivel de fila. Con el stub no se notaba (el resultado se
+  descartaba si `payments.psp_reference` ya estaba seteado), pero con el PSP
+  real crearía una orden de cobro nueva en cada reintento de red. Ahora, antes
+  de llamar al PSP, se lee `payments.psp_reference`/`raw`; si la orden ya
+  existe, se reutiliza sin tocar al PSP. De paso, `attachPspReference`
+  persiste la orden completa (`raw`), no solo la referencia, para que un
+  reintento pueda servirse sin volver a llamar al PSP.
 - Agenda del maestro: el selector de día (Hoy/Mañana/Mié/Jue) era decorativo —
   cambiar de pestaña no filtraba nada y el título de sección
   ("Martes 9 de septiembre") estaba fijo en el código. Ahora `MaestroVisit`

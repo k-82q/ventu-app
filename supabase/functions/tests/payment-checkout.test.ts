@@ -32,11 +32,13 @@ function request(body: unknown, headers: Record<string, string> = {}) {
 
 function deps(overrides: {
   checkout?: (input: CheckoutInput) => Promise<CheckoutResult>;
+  findExistingPspOrder?: (paymentId: string) => Promise<PspOrder | null>;
 } = {}) {
   return {
     verifyActor: () => Promise.resolve(ACTOR_ID),
     checkout: overrides.checkout ?? (() => Promise.resolve(result)),
     pspClient: { createOrder: () => Promise.resolve(order) },
+    findExistingPspOrder: overrides.findExistingPspOrder ?? (() => Promise.resolve(null)),
     attachPspReference: () => Promise.resolve(),
   };
 }
@@ -113,6 +115,42 @@ Deno.test("idempotency: the same Idempotency-Key is forwarded verbatim on a retr
   assertEquals(first.status, 200);
   assertEquals(second.status, 200);
   assertEquals(receivedKeys, ["retry-key", "retry-key"]);
+});
+
+Deno.test("idempotency (OBS-55 regression): a retry whose payment already has a PSP order reuses it instead of calling the PSP again", async () => {
+  const calls = { psp: 0, attach: 0 };
+  const handler = createPaymentCheckoutHandler({
+    verifyActor: () => Promise.resolve(ACTOR_ID),
+    checkout: () => Promise.resolve(result),
+    pspClient: { createOrder: () => { calls.psp += 1; return Promise.resolve(order); } },
+    findExistingPspOrder: () => Promise.resolve(order),
+    attachPspReference: () => { calls.attach += 1; return Promise.resolve(); },
+  });
+
+  const response = await handler(request({ bookingId: BOOKING_ID }, { "Idempotency-Key": "retry-key" }));
+  const body = await response.json();
+
+  assertEquals(response.status, 200);
+  assertEquals(body.data.pspOrder, order);
+  assertEquals(calls, { psp: 0, attach: 0 }, "the RPC already resolved idempotency at the row level");
+});
+
+Deno.test("persists the full PSP order (not just the reference) so a later retry can be served without calling the PSP", async () => {
+  let attached: { paymentId: string; order: PspOrder } | undefined;
+  const handler = createPaymentCheckoutHandler({
+    verifyActor: () => Promise.resolve(ACTOR_ID),
+    checkout: () => Promise.resolve(result),
+    pspClient: { createOrder: () => Promise.resolve(order) },
+    findExistingPspOrder: () => Promise.resolve(null),
+    attachPspReference: (paymentId, pspOrder) => {
+      attached = { paymentId, order: pspOrder };
+      return Promise.resolve();
+    },
+  });
+
+  await handler(request({ bookingId: BOOKING_ID }));
+
+  assertEquals(attached, { paymentId: PAYMENT_ID, order });
 });
 
 Deno.test("idempotency: a changed request reusing the same key is rejected, not silently accepted", async () => {

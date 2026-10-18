@@ -258,6 +258,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   `confirm-completion/index.ts` traduce esos datos a HTTP en vez de capturar un
   error. `RAISE` queda solo para errores sin estado que preservar
   (`BOOKING_NOT_FOUND`, `BOOKING_FORBIDDEN`, `CONFIRMATION_IDEMPOTENCY_MISMATCH`).
+- OBS-51/58-60 · `payment_events_guard()` bloqueaba cualquier cambio a
+  `payment_id`, incluso de `null` a un valor real — un evento que llegó
+  `quarantined` (porque el pago todavía no existía) nunca podía resolverse en
+  un reintento posterior, aunque el permiso de columna ya estaba concedido
+  desde `20261012100400`. El trigger ahora solo bloquea cambiar un
+  `payment_id` ya fijado; resolverlo desde `null` queda permitido.
 - Agenda del maestro: el selector de día (Hoy/Mañana/Mié/Jue) era decorativo —
   cambiar de pestaña no filtraba nada y el título de sección
   ("Martes 9 de septiembre") estaba fijo en el código. Ahora `MaestroVisit`

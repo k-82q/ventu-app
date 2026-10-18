@@ -54,7 +54,10 @@ select dblink_exec('obs30_setup', $fixture$
     ('60000000-0000-4000-8000-000000000014'::uuid, '2031-06-09T15:00:00Z'::timestamptz),
     ('60000000-0000-4000-8000-000000000015'::uuid, '2031-06-10T15:00:00Z'::timestamptz)
   ) as fixtures(id, scheduled_at);
-  update public.bookings set status = 'completed' where id = '60000000-0000-4000-8000-000000000011';
+  select public.transition_booking('60000000-0000-4000-8000-000000000011', '20000000-0000-4000-8000-000000000002', 'requested', 'accepted', 'obs30-terminal-fixture-accepted');
+  select public.transition_booking('60000000-0000-4000-8000-000000000011', '20000000-0000-4000-8000-000000000002', 'accepted', 'in_progress', 'obs30-terminal-fixture-in-progress');
+  select public.transition_booking('60000000-0000-4000-8000-000000000011', '20000000-0000-4000-8000-000000000002', 'in_progress', 'completion_requested', 'obs30-terminal-fixture-completion-requested');
+  select public.transition_booking('60000000-0000-4000-8000-000000000011', '10000000-0000-4000-8000-000000000001', 'completion_requested', 'completed', 'obs30-terminal-fixture-completed');
   create or replace function public.obs30_try_transition(
     p_booking_id uuid, p_actor_id uuid, p_expected public.booking_status,
     p_to public.booking_status, p_key text
@@ -70,80 +73,76 @@ $fixture$);
 
 -- Keep fixture writes on autocommit dblink sessions so the pgTAP transaction
 -- holds no row locks that could block the external cleanup.
-select is(
+select ok(
   (select value from dblink('obs30_setup', $call$
     select public.obs30_try_transition(
       '60000000-0000-4000-8000-000000000006',
       '20000000-0000-4000-8000-000000000002', 'requested', 'accepted', 'obs30-accept'
     )
-  $call$) as t(value text)),
-  'OK',
+  $call$) as t(value text)) = 'OK',
   'provider can accept a requested booking'
 );
 select is((select count(*)::int from public.booking_events where booking_id = '60000000-0000-4000-8000-000000000006'), 1, 'accept creates exactly one event');
 
-select is(
+select ok(
   (select value from dblink('obs30_setup', $call$
     select public.obs30_try_transition(
       '60000000-0000-4000-8000-000000000007',
       '20000000-0000-4000-8000-000000000002', 'requested', 'rejected', 'obs30-reject'
     )
-  $call$) as t(value text)),
-  'OK',
+  $call$) as t(value text)) = 'OK',
   'provider can reject a requested booking'
 );
 select is((select count(*)::int from public.booking_events where booking_id = '60000000-0000-4000-8000-000000000007'), 1, 'reject creates exactly one event');
 
-select is(
-  (select value from dblink('obs30_setup', $$select public.obs30_try_transition('60000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-000000000001', 'requested', 'accepted', 'obs30-wrong-role')$$) as t(value text)),
-  'BOOKING_FORBIDDEN', 'client cannot accept for provider'
+select ok(
+  (select value from dblink('obs30_setup', $$select public.obs30_try_transition('60000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-000000000001', 'requested', 'accepted', 'obs30-wrong-role')$$) as t(value text)) = 'BOOKING_FORBIDDEN',
+  'client cannot accept for provider'
 );
-select is((select status::text from public.bookings where id = '60000000-0000-4000-8000-000000000008'), 'requested', 'wrong actor leaves booking unchanged');
+select ok((select status::text from public.bookings where id = '60000000-0000-4000-8000-000000000008') = 'requested', 'wrong actor leaves booking unchanged');
 select is((select count(*)::int from public.booking_events where booking_id = '60000000-0000-4000-8000-000000000008'), 0, 'wrong actor creates no event');
 
-select is(
-  (select value from dblink('obs30_setup', $$select public.obs30_try_transition('60000000-0000-4000-8000-000000000009', '20000000-0000-4000-8000-000000000002', 'requested', 'completed', 'obs30-invalid')$$) as t(value text)),
-  'INVALID_TRANSITION', 'graph jump is rejected'
+select ok(
+  (select value from dblink('obs30_setup', $$select public.obs30_try_transition('60000000-0000-4000-8000-000000000009', '20000000-0000-4000-8000-000000000002', 'requested', 'completed', 'obs30-invalid')$$) as t(value text)) = 'INVALID_TRANSITION',
+  'graph jump is rejected'
 );
-select is(
-  (select value from dblink('obs30_setup', $$select public.obs30_try_transition('60000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000002', 'accepted', 'in_progress', 'obs30-stale')$$) as t(value text)),
-  'BOOKING_STATE_CONFLICT', 'stale expected status is rejected'
+select ok(
+  (select value from dblink('obs30_setup', $$select public.obs30_try_transition('60000000-0000-4000-8000-000000000010', '20000000-0000-4000-8000-000000000002', 'accepted', 'in_progress', 'obs30-stale')$$) as t(value text)) = 'BOOKING_STATE_CONFLICT',
+  'stale expected status is rejected'
 );
-select is((select status::text from public.bookings where id = '60000000-0000-4000-8000-000000000010'), 'requested', 'stale conflict leaves booking unchanged');
+select ok((select status::text from public.bookings where id = '60000000-0000-4000-8000-000000000010') = 'requested', 'stale conflict leaves booking unchanged');
 select is((select count(*)::int from public.booking_events where booking_id = '60000000-0000-4000-8000-000000000010'), 0, 'stale conflict creates no event');
 
-select is(
-  (select value from dblink('obs30_setup', $$select public.obs30_try_transition('70000000-0000-4000-8000-000000000017', '20000000-0000-4000-8000-000000000002', 'requested', 'accepted', 'obs30-missing')$$) as t(value text)),
-  'BOOKING_NOT_FOUND', 'missing booking is rejected'
+select ok(
+  (select value from dblink('obs30_setup', $$select public.obs30_try_transition('70000000-0000-4000-8000-000000000017', '20000000-0000-4000-8000-000000000002', 'requested', 'accepted', 'obs30-missing')$$) as t(value text)) = 'BOOKING_NOT_FOUND',
+  'missing booking is rejected'
 );
-select is(
-  (select value from dblink('obs30_setup', $$select public.obs30_try_transition('60000000-0000-4000-8000-000000000011', '10000000-0000-4000-8000-000000000001', 'completed', 'cancelled', 'obs30-terminal')$$) as t(value text)),
-  'INVALID_TRANSITION', 'terminal booking cannot transition'
+select ok(
+  (select value from dblink('obs30_setup', $$select public.obs30_try_transition('60000000-0000-4000-8000-000000000011', '10000000-0000-4000-8000-000000000001', 'completed', 'cancelled', 'obs30-terminal')$$) as t(value text)) = 'INVALID_TRANSITION',
+  'terminal booking cannot transition'
 );
 
-select is(
-  (select value from dblink('obs30_setup', $$select public.obs30_try_transition('60000000-0000-4000-8000-000000000012', '20000000-0000-4000-8000-000000000002', 'requested', 'accepted', 'obs30-idempotent')$$) as t(value text)),
-  'OK',
+select ok(
+  (select value from dblink('obs30_setup', $$select public.obs30_try_transition('60000000-0000-4000-8000-000000000012', '20000000-0000-4000-8000-000000000002', 'requested', 'accepted', 'obs30-idempotent')$$) as t(value text)) = 'OK',
   'idempotent command succeeds initially'
 );
-select is(
-  (select value from dblink('obs30_setup', $$select public.obs30_try_transition('60000000-0000-4000-8000-000000000012', '20000000-0000-4000-8000-000000000002', 'requested', 'accepted', 'obs30-idempotent')$$) as t(value text)),
-  'OK',
+select ok(
+  (select value from dblink('obs30_setup', $$select public.obs30_try_transition('60000000-0000-4000-8000-000000000012', '20000000-0000-4000-8000-000000000002', 'requested', 'accepted', 'obs30-idempotent')$$) as t(value text)) = 'OK',
   'same idempotency key returns stored result'
 );
-select is(
-  (select value from dblink('obs30_setup', $$select public.obs30_try_transition('60000000-0000-4000-8000-000000000012', '20000000-0000-4000-8000-000000000002', 'requested', 'rejected', 'obs30-idempotent')$$) as t(value text)),
-  'BOOKING_IDEMPOTENCY_MISMATCH', 'changed request cannot reuse idempotency key'
+select ok(
+  (select value from dblink('obs30_setup', $$select public.obs30_try_transition('60000000-0000-4000-8000-000000000012', '20000000-0000-4000-8000-000000000002', 'requested', 'rejected', 'obs30-idempotent')$$) as t(value text)) = 'BOOKING_IDEMPOTENCY_MISMATCH',
+  'changed request cannot reuse idempotency key'
 );
 select is((select count(*)::int from public.booking_events where booking_id = '60000000-0000-4000-8000-000000000012'), 1, 'idempotent retry does not duplicate event');
-select is((select response->>'status' from public.idempotency_keys where key = 'obs30-idempotent'), 'accepted', 'stored response matches booking transition');
-select is((select status::text from public.bookings where id = '60000000-0000-4000-8000-000000000012'), 'accepted', 'stored response matches final booking state');
+select ok((select response->>'status' from public.idempotency_keys where key = 'obs30-idempotent') = 'accepted', 'stored response matches booking transition');
+select ok((select status::text from public.bookings where id = '60000000-0000-4000-8000-000000000012') = 'accepted', 'stored response matches final booking state');
 
 select dblink_connect('obs30_race_a', format('dbname=%I user=%I', current_database(), current_user));
 select dblink_connect('obs30_race_b', format('dbname=%I user=%I', current_database(), current_user));
 select dblink_send_query('obs30_race_a', $race$select public.obs30_try_transition('60000000-0000-4000-8000-000000000015', '20000000-0000-4000-8000-000000000002', 'requested', 'accepted', 'obs30-race-a')$race$);
 select dblink_send_query('obs30_race_b', $race$select public.obs30_try_transition('60000000-0000-4000-8000-000000000015', '20000000-0000-4000-8000-000000000002', 'requested', 'rejected', 'obs30-race-b')$race$);
-create temporary table obs30_race_results(value text) on commit drop;
+create temporary table obs30_race_results(value text);
 insert into obs30_race_results(value)
   select value from dblink_get_result('obs30_race_a') as t(value text)
   union all
@@ -154,7 +153,7 @@ select is((select count(*)::int from obs30_race_results where value like '%BOOKI
 select is((select count(*)::int from public.bookings where id = '60000000-0000-4000-8000-000000000015' and status in ('accepted', 'rejected')), 1, 'concurrent commands have exactly one winner');
 select is((select count(*)::int from public.booking_events where booking_id = '60000000-0000-4000-8000-000000000015'), 1, 'concurrent conflict creates exactly one event');
 
-set local role authenticated;
+set role authenticated;
 select throws_ok(
   $$select public.transition_booking('60000000-0000-4000-8000-000000000013', '20000000-0000-4000-8000-000000000002', 'requested', 'accepted', 'obs30-grant')$$,
   '42501', 'permission denied for function transition_booking', 'authenticated cannot call internal RPC'

@@ -5,6 +5,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-97 · Permisos remotos de reservas por lote con RPC actor-scoped y Edge
+  Function `booking-permissions`; conserva la transición atómica OBS-30.
 - OBS-54 · El alcance revisado por ADR-002 (merchant of record + payout
   interno, comentario de Carlos en Jira del 2026-10-12) ya estaba
   completo: `provider_bank_accounts` y `provider_profiles.payout_ready`

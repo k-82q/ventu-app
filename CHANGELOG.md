@@ -248,6 +248,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   de almacenamiento (P-16).
 
 ### Fixed
+- OBS-67 · `confirm_service_completion` perdía `failed_attempts` en cada intento
+  inválido/bloqueado: la función hacía el `UPDATE` y después `RAISE EXCEPTION`
+  para avisar al Edge Function, y la excepción sin capturar revertía toda la
+  transacción junto con ese `UPDATE` — el límite de 5 intentos de fuerza bruta
+  del OTP no existía en la práctica. Los desenlaces de negocio
+  (`confirmed`/`invalid`/`locked`) ahora se devuelven como datos
+  (`status`/`error_code`) en vez de levantarse como excepción;
+  `confirm-completion/index.ts` traduce esos datos a HTTP en vez de capturar un
+  error. `RAISE` queda solo para errores sin estado que preservar
+  (`BOOKING_NOT_FOUND`, `BOOKING_FORBIDDEN`, `CONFIRMATION_IDEMPOTENCY_MISMATCH`).
 - Agenda del maestro: el selector de día (Hoy/Mañana/Mié/Jue) era decorativo —
   cambiar de pestaña no filtraba nada y el título de sección
   ("Martes 9 de septiembre") estaba fijo en el código. Ahora `MaestroVisit`

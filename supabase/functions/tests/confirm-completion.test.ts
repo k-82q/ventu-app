@@ -20,7 +20,7 @@ function request(body: unknown, headers: Record<string, string> = {}) {
 
 function deps(overrides: {
   matched?: boolean;
-  confirm?: (input: ConfirmInput) => Promise<{ status: string }>;
+  confirm?: (input: ConfirmInput) => Promise<{ status: string; errorCode: string | null }>;
   fetchPending?: () => Promise<{ id: string; codeHash: string } | null>;
 } = {}) {
   return {
@@ -29,7 +29,7 @@ function deps(overrides: {
     timingSafeEqual: () => overrides.matched ?? false,
     fetchPending: overrides.fetchPending ??
       (() => Promise.resolve({ id: CONFIRMATION_ID, codeHash: STORED_HASH })),
-    confirm: overrides.confirm ?? (() => Promise.resolve({ status: "confirmed" })),
+    confirm: overrides.confirm ?? (() => Promise.resolve({ status: "confirmed", errorCode: null })),
   };
 }
 
@@ -47,7 +47,7 @@ Deno.test("derives the match from the injected timing-safe comparator, not strin
     matched: true,
     confirm: (input) => {
       receivedMatched = input.matched;
-      return Promise.resolve({ status: "confirmed" });
+      return Promise.resolve({ status: "confirmed", errorCode: null });
     },
   }));
   await handler(request({ bookingId: BOOKING_ID, code: SECRET_CODE }));
@@ -57,7 +57,7 @@ Deno.test("derives the match from the injected timing-safe comparator, not strin
 Deno.test("brute force: repeated wrong codes eventually lock, each a generic error until then", async () => {
   const handler = createConfirmCompletionHandler(deps({
     matched: false,
-    confirm: () => Promise.reject({ message: "CONFIRMATION_INVALID", code: "P0001" }),
+    confirm: () => Promise.resolve({ status: "invalid", errorCode: "CONFIRMATION_INVALID" }),
   }));
   for (let i = 0; i < 4; i++) {
     const response = await handler(request({ bookingId: BOOKING_ID, code: "000000" }));
@@ -68,7 +68,7 @@ Deno.test("brute force: repeated wrong codes eventually lock, each a generic err
 
   const lockedHandler = createConfirmCompletionHandler(deps({
     matched: false,
-    confirm: () => Promise.reject({ message: "CONFIRMATION_LOCKED", code: "P0001" }),
+    confirm: () => Promise.resolve({ status: "locked", errorCode: "CONFIRMATION_LOCKED" }),
   }));
   const lockedResponse = await lockedHandler(request({ bookingId: BOOKING_ID, code: "000000" }));
   const lockedBody = await lockedResponse.json();
@@ -79,7 +79,7 @@ Deno.test("brute force: repeated wrong codes eventually lock, each a generic err
 Deno.test("reuse: a code already consumed cannot be replayed", async () => {
   const handler = createConfirmCompletionHandler(deps({
     matched: true,
-    confirm: () => Promise.reject({ message: "CONFIRMATION_INVALID", code: "P0001" }),
+    confirm: () => Promise.resolve({ status: "invalid", errorCode: "CONFIRMATION_INVALID" }),
     fetchPending: () => Promise.resolve(null), // status moved away from 'pending'
   }));
   const response = await handler(request({ bookingId: BOOKING_ID, code: SECRET_CODE }));
@@ -91,7 +91,7 @@ Deno.test("reuse: a code already consumed cannot be replayed", async () => {
 Deno.test("expiration maps to the same generic error as a wrong code", async () => {
   const handler = createConfirmCompletionHandler(deps({
     matched: false,
-    confirm: () => Promise.reject({ message: "CONFIRMATION_INVALID", code: "P0001" }),
+    confirm: () => Promise.resolve({ status: "invalid", errorCode: "CONFIRMATION_INVALID" }),
   }));
   const response = await handler(request({ bookingId: BOOKING_ID, code: SECRET_CODE }));
   const body = await response.json();
@@ -104,13 +104,30 @@ Deno.test("never leaks the submitted code in the response, matched or not", asyn
     const handler = createConfirmCompletionHandler(deps({
       matched,
       confirm: matched
-        ? () => Promise.resolve({ status: "confirmed" })
-        : () => Promise.reject({ message: "CONFIRMATION_INVALID", code: "P0001" }),
+        ? () => Promise.resolve({ status: "confirmed", errorCode: null })
+        : () => Promise.resolve({ status: "invalid", errorCode: "CONFIRMATION_INVALID" }),
     }));
     const response = await handler(request({ bookingId: BOOKING_ID, code: SECRET_CODE }));
     const raw = await response.text();
     assert(!raw.includes(SECRET_CODE));
   }
+});
+
+Deno.test("a failed attempt never rolls back as an unhandled exception (OBS-67 regression)", async () => {
+  // La RPC real nunca lanza para un intento inválido/bloqueado — el bug era
+  // justamente que un RAISE revertía el UPDATE de failed_attempts. Este test
+  // fija el contrato: invalid/locked llegan como datos, no como rejection.
+  let threw = false;
+  const handler = createConfirmCompletionHandler(deps({
+    matched: false,
+    confirm: () => Promise.resolve({ status: "invalid", errorCode: "CONFIRMATION_INVALID" }),
+  }));
+  try {
+    await handler(request({ bookingId: BOOKING_ID, code: "000000" }));
+  } catch {
+    threw = true;
+  }
+  assertEquals(threw, false);
 });
 
 Deno.test("rejects client-supplied identity or match fields", async () => {

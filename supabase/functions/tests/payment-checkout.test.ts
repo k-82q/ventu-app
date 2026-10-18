@@ -308,6 +308,29 @@ Deno.test("rejects an inconsistent Webpay result without reporting a paid checko
   assertEquals(body.error.code, "PAYMENT_RESULT_INVALID");
 });
 
+Deno.test("forwards repeated and out-of-order Webpay statuses to one persistence path", async () => {
+  const statuses = ["AUTHORIZED", "AUTHORIZED", "CAPTURED"];
+  const persisted: string[] = [];
+  const handler = createPaymentCheckoutHandler({
+    verifyActor: () => Promise.resolve(ACTOR_ID),
+    loadCommitContext: () => Promise.resolve({ paymentId: PAYMENT_ID, bookingId: BOOKING_ID, status: "pending", grossAmount: 32000 }),
+    recordCommitResult: (_input, value) => {
+      persisted.push(String(value.status));
+      return Promise.resolve(value.status === "CAPTURED" ? "paid" : "authorized_or_held");
+    },
+    pspClient: {
+      createOrder: () => Promise.resolve(order),
+      commit: () => Promise.resolve({ status: statuses.shift() ?? "CAPTURED", response_code: 0 }),
+      status: () => Promise.resolve({}),
+    },
+  });
+
+  assertEquals((await handler(request({ action: "commit", paymentId: PAYMENT_ID, token: "token-1" }))).status, 200);
+  assertEquals((await handler(request({ action: "commit", paymentId: PAYMENT_ID, token: "token-1" }))).status, 200);
+  assertEquals((await handler(request({ action: "commit", paymentId: PAYMENT_ID, token: "token-1" }))).status, 200);
+  assertEquals(persisted, ["AUTHORIZED", "AUTHORIZED", "CAPTURED"]);
+});
+
 Deno.test("returns 401 when the JWT does not identify an actor", async () => {
   const handler = createPaymentCheckoutHandler({ ...deps(), verifyActor: () => Promise.resolve(null) });
   const response = await handler(request({ bookingId: BOOKING_ID }, { Authorization: "" }));

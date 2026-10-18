@@ -1,4 +1,5 @@
 select no_plan();
+begin;
 
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at)
 values
@@ -46,15 +47,20 @@ select throws_ok($$select public.record_payment_checkout_result((select id from 
 select throws_ok($$select public.record_payment_checkout_result((select id from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), '81000000-0000-4000-8000-000000000001', 'obs55-token', jsonb_build_object('buy_order', (select psp_reference from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), 'session_id', 'wrong-session', 'amount', 42000, 'status', 'AUTHORIZED', 'response_code', 0))$$, 'P0001', 'PAYMENT_RESULT_SESSION_MISMATCH', 'commit rejects a different session');
 select is((select status::text from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), 'pending', 'invalid commits do not mutate the ledger');
 select is((select raw ? 'commit' from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), false, 'invalid commits do not persist a result');
+select is((select public.record_payment_checkout_result((select id from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), '81000000-0000-4000-8000-000000000001', 'obs55-token', jsonb_build_object('buy_order', (select psp_reference from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), 'session_id', 'obs55-session', 'amount', 42000, 'status', 'INITIALIZED', 'response_code', 0))), 'pending', 'INITIALIZED remains pending');
+select is((select public.record_payment_checkout_result((select id from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), '81000000-0000-4000-8000-000000000001', 'obs55-token', jsonb_build_object('buy_order', (select psp_reference from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), 'session_id', 'obs55-session', 'amount', 42000, 'status', 'AUTHORIZED', 'response_code', 0))), 'authorized_or_held', 'AUTHORIZED moves the ledger to held');
+select is((select payment_status::text from public.bookings where id = '85000000-0000-4000-8000-000000000005'), 'pending', 'authorization keeps booking payment pending until capture');
+select is((select count(*)::int from public.payment_audit_events where payment_id = (select id from public.payments where booking_id = '85000000-0000-4000-8000-000000000005')), 1, 'authorization creates one audit event');
+select is((select public.record_payment_checkout_result((select id from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), '81000000-0000-4000-8000-000000000001', 'obs55-token', jsonb_build_object('buy_order', (select psp_reference from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), 'session_id', 'obs55-session', 'amount', 42000, 'status', 'AUTHORIZED', 'response_code', 0))), 'authorized_or_held', 'repeated authorization is idempotent');
+select is((select count(*)::int from public.payment_audit_events where payment_id = (select id from public.payments where booking_id = '85000000-0000-4000-8000-000000000005')), 1, 'repeated authorization does not duplicate the audit');
+select is((select public.record_payment_checkout_result((select id from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), '81000000-0000-4000-8000-000000000001', 'obs55-token', jsonb_build_object('buy_order', (select psp_reference from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), 'session_id', 'obs55-session', 'amount', 42000, 'status', 'CAPTURED', 'response_code', 0))), 'paid', 'CAPTURED marks the ledger paid');
+select is((select payment_status::text from public.bookings where id = '85000000-0000-4000-8000-000000000005'), 'paid', 'CAPTURED synchronizes the booking summary');
+select is((select public.record_payment_checkout_result((select id from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), '81000000-0000-4000-8000-000000000001', 'obs55-token', jsonb_build_object('buy_order', (select psp_reference from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), 'session_id', 'obs55-session', 'amount', 42000, 'status', 'AUTHORIZED', 'response_code', 0))), 'paid', 'an older AUTHORIZED result cannot downgrade CAPTURED');
+select is((select public.record_payment_checkout_result((select id from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), '81000000-0000-4000-8000-000000000001', 'obs55-token', jsonb_build_object('buy_order', (select psp_reference from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), 'session_id', 'obs55-session', 'amount', 42000, 'status', 'PARTIALLY_NULLIFIED', 'response_code', 0))), 'paid', 'PARTIALLY_NULLIFIED keeps the remaining payment paid');
+select is((select public.record_payment_checkout_result((select id from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), '81000000-0000-4000-8000-000000000001', 'obs55-token', jsonb_build_object('buy_order', (select psp_reference from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), 'session_id', 'obs55-session', 'amount', 42000, 'status', 'NULLIFIED', 'response_code', 0))), 'refunded', 'NULLIFIED becomes refunded');
+select is((select payment_status::text from public.bookings where id = '85000000-0000-4000-8000-000000000005'), 'refunded', 'NULLIFIED synchronizes the booking refund state');
 reset role;
 
-delete from public.booking_events where booking_id = '85000000-0000-4000-8000-000000000005';
-delete from public.idempotency_keys where key like 'obs55-key-%';
-delete from public.payments where booking_id = '85000000-0000-4000-8000-000000000005';
-delete from public.bookings where id = '85000000-0000-4000-8000-000000000005';
-delete from public.services where id = '84000000-0000-4000-8000-000000000004';
-delete from public.categories where id = '83000000-0000-4000-8000-000000000003';
-delete from public.profiles where id in ('81000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000002');
-delete from auth.users where id in ('81000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000002');
+commit;
 
 select * from finish();

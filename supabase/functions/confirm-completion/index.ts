@@ -17,12 +17,14 @@ export type ConfirmInput = {
 
 type PendingConfirmation = { id: string; codeHash: string };
 
+export type ConfirmResult = { status: string; errorCode: string | null };
+
 type Dependencies = {
   verifyActor?: (request: Request) => Promise<string | null>;
   hash?: (input: string) => Promise<string>;
   timingSafeEqual?: (a: string, b: string) => boolean;
   fetchPending?: (bookingId: string) => Promise<PendingConfirmation | null>;
-  confirm?: (input: ConfirmInput) => Promise<{ status: string }>;
+  confirm?: (input: ConfirmInput) => Promise<ConfirmResult>;
 };
 
 const IDENTITY_FIELDS = [
@@ -89,7 +91,7 @@ async function fetchPending(bookingId: string): Promise<PendingConfirmation | nu
   return data ? { id: data.id, codeHash: data.code_hash } : null;
 }
 
-async function confirm(input: ConfirmInput): Promise<{ status: string }> {
+async function confirm(input: ConfirmInput): Promise<ConfirmResult> {
   const { data, error } = await adminClient().rpc("confirm_service_completion", {
     p_booking_id: input.bookingId,
     p_actor_id: input.actorId,
@@ -100,7 +102,7 @@ async function confirm(input: ConfirmInput): Promise<{ status: string }> {
   if (error) throw error;
   const row = Array.isArray(data) ? data[0] : data;
   if (!row) throw new Error("confirmation_failed");
-  return { status: row.status };
+  return { status: row.status, errorCode: row.error_code };
 }
 
 function rpcMessage(error: unknown): string {
@@ -116,10 +118,16 @@ function mapRpcError(error: unknown): { status: number; error: string } {
   const message = rpcMessage(error);
   if (message.includes("BOOKING_NOT_FOUND")) return { status: 404, error: "not_found" };
   if (message.includes("BOOKING_FORBIDDEN")) return { status: 403, error: "forbidden" };
-  if (message.includes("CONFIRMATION_LOCKED")) return { status: 423, error: "locked" };
-  if (message.includes("CONFIRMATION_INVALID")) return { status: 400, error: "invalid_code" };
   if (message.includes("CONFIRMATION_IDEMPOTENCY_MISMATCH")) return { status: 409, error: "idempotency_mismatch" };
   return { status: 500, error: "confirmation_failed" };
+}
+
+// Los desenlaces de negocio (confirmado/inválido/bloqueado) llegan como datos
+// de la RPC, no como excepción — así failed_attempts siempre queda commiteado.
+function mapOutcome(result: ConfirmResult): { status: number; body: Record<string, string> } {
+  if (result.status === "confirmed") return { status: 200, body: { status: "confirmed" } };
+  if (result.errorCode === "CONFIRMATION_LOCKED") return { status: 423, body: { error: "locked" } };
+  return { status: 400, body: { error: "invalid_code" } };
 }
 
 export function createConfirmCompletionHandler(dependencies: Dependencies = {}) {
@@ -155,7 +163,8 @@ export function createConfirmCompletionHandler(dependencies: Dependencies = {}) 
         matched,
         idempotencyKey: request.headers.get("Idempotency-Key") ?? "",
       });
-      return response({ status: result.status }, 200);
+      const mapped = mapOutcome(result);
+      return response(mapped.body, mapped.status);
     } catch (error) {
       const mapped = mapRpcError(error);
       return errorResponse(mapped.status, mapped.error);

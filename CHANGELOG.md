@@ -5,6 +5,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-97 · Permisos remotos de reservas por lote con RPC actor-scoped y Edge
+  Function `booking-permissions`; conserva la transición atómica OBS-30.
 - OBS-54 · El alcance revisado por ADR-002 (merchant of record + payout
   interno, comentario de Carlos en Jira del 2026-10-12) ya estaba
   completo: `provider_bank_accounts` y `provider_profiles.payout_ready`
@@ -257,6 +259,22 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   existe, se reutiliza sin tocar al PSP. De paso, `attachPspReference`
   persiste la orden completa (`raw`), no solo la referencia, para que un
   reintento pueda servirse sin volver a llamar al PSP.
+- OBS-67 · `confirm_service_completion` perdía `failed_attempts` en cada intento
+  inválido/bloqueado: la función hacía el `UPDATE` y después `RAISE EXCEPTION`
+  para avisar al Edge Function, y la excepción sin capturar revertía toda la
+  transacción junto con ese `UPDATE` — el límite de 5 intentos de fuerza bruta
+  del OTP no existía en la práctica. Los desenlaces de negocio
+  (`confirmed`/`invalid`/`locked`) ahora se devuelven como datos
+  (`status`/`error_code`) en vez de levantarse como excepción;
+  `confirm-completion/index.ts` traduce esos datos a HTTP en vez de capturar un
+  error. `RAISE` queda solo para errores sin estado que preservar
+  (`BOOKING_NOT_FOUND`, `BOOKING_FORBIDDEN`, `CONFIRMATION_IDEMPOTENCY_MISMATCH`).
+- OBS-51/58-60 · `payment_events_guard()` bloqueaba cualquier cambio a
+  `payment_id`, incluso de `null` a un valor real — un evento que llegó
+  `quarantined` (porque el pago todavía no existía) nunca podía resolverse en
+  un reintento posterior, aunque el permiso de columna ya estaba concedido
+  desde `20261012100400`. El trigger ahora solo bloquea cambiar un
+  `payment_id` ya fijado; resolverlo desde `null` queda permitido.
 - Agenda del maestro: el selector de día (Hoy/Mañana/Mié/Jue) era decorativo —
   cambiar de pestaña no filtraba nada y el título de sección
   ("Martes 9 de septiembre") estaba fijo en el código. Ahora `MaestroVisit`

@@ -5,6 +5,23 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-41 · Solicitudes del maestro gatean sus acciones por lo que el
+  backend permite ahora mismo, en vez de mostrar Aceptar/Rechazar siempre.
+  Nuevo `getBookingPermissions` (`src/api/booking-permissions.ts`) invoca
+  la Edge Function `booking-permissions` (OBS-97, ya desplegada) por lote
+  de IDs de reserva; `useBookingPermissions` (`src/features/maestro/
+  queries.ts`) la consulta con las solicitudes visibles. `solicitudes.tsx`
+  se extrajo a `SolicitudCard` (`src/components/`), que solo renderiza el
+  botón cuya transición está en `allowedTransitions` y muestra un estado
+  explícito mientras carga o si ninguna acción está disponible. Conflicto
+  (409 `BOOKING_STATE_CONFLICT`/`INVALID_TRANSITION`): `useRespondJobRequest`
+  ahora invalida `job-requests`/`maestro-visits`/`booking-permissions`
+  también en `onError`, así la pantalla refresca al estado real en vez de
+  quedarse mostrando una acción que el backend ya rechazó; el error se
+  muestra con el mismo patrón de toast que `agenda.tsx`. **Fuera de esta
+  PR:** el deep link de push al abrir una solicitud nueva (subtarea de
+  OBS-41) depende de OBS-42 (registro de `device_push_tokens`), que sigue
+  sin empezar — se integra cuando OBS-42 aterrice.
 - OBS-96 · Alta con consentimiento legal versionado registrado server-side.
   Edge Function `auth-signup`: valida que cada `{slug, version}` aceptado
   siga siendo la publicación vigente de `legal_documents` (rechaza con

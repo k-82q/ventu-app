@@ -59,11 +59,16 @@ resumen** — nunca al revés.
   estaba mergeada pero nunca desplegada), `provider_bank_accounts`
   (`20261009000100`) y el fix de recursión infinita en `profiles_update_own`
   (`20261009000200`, ver Invariantes más abajo).
+- OBS-41 (parcial): Solicitudes del maestro gatean Aceptar/Rechazar por
+  `booking-permissions` (OBS-97) en vez de mostrarlos siempre; conflicto
+  409 invalida y refresca la pantalla. Falta la subtarea de deep link de
+  push (bloqueada por OBS-42, ver Pendiente).
 
 **Pendiente (bloqueadores primero):**
 - OBS-42: Push notifications. Ya existe `push-dispatch` desplegada en
   Supabase (`supabase functions list`) pero el cliente no registra tokens
-  (`device_push_tokens`) ni la consume.
+  (`device_push_tokens`) ni la consume. También bloquea terminar OBS-41
+  (deep link a la solicitud correcta al abrir el push).
 - Ingresos del maestro: `getEarnings()` sigue en `src/api/client.ts` a la
   espera de la integración PSP (ver comentario en el archivo).
 - Medios de pago: «Agregar tarjeta con Webpay» sigue con toast a propósito

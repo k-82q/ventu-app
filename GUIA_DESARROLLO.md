@@ -59,6 +59,22 @@ resumen** — nunca al revés.
   estaba mergeada pero nunca desplegada), `provider_bank_accounts`
   (`20261009000100`) y el fix de recursión infinita en `profiles_update_own`
   (`20261009000200`, ver Invariantes más abajo).
+- OBS-42: registro/rotación/revocación de token push (`src/lib/
+  push-notifications.ts`) y deep link al tocar una notificación
+  (`src/lib/push-deeplinks.ts`, `src/features/push/use-push-registration.ts`
+  wired en `_layout.tsx`) — ver bloqueador de EAS más abajo, código listo
+  pero sin probar en vivo todavía.
+
+**Pendiente (bloqueadores primero):**
+- **OBS-42 sin probar en vivo — falta vincular el proyecto a EAS.**
+  `app.json` no tiene `extra.eas.projectId`; sin eso
+  `getExpoPushTokenAsync` no puede obtener un token real y el registro se
+  omite en silencio (logueado con `console.warn`). Hace falta `eas init`
+  (o configurar el `projectId` a mano) contra una cuenta/org de Expo — es
+  una decisión de cuenta, no de código, así que queda pendiente de
+  quien tenga esa cuenta. Además, desde el SDK 53 Expo Go **no recibe
+  push remotos**: probar esto en serio requiere un development build
+  (`eas build --profile development` o `expo run:android`/`run:ios`).
 - OBS-41 (parcial): Solicitudes del maestro gatean Aceptar/Rechazar por
   `booking-permissions` (OBS-97) en vez de mostrarlos siempre; conflicto
   409 invalida y refresca la pantalla. Falta la subtarea de deep link de

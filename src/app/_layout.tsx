@@ -10,6 +10,7 @@ import { ThemePreferenceProvider, useThemePreference } from "@/theme/theme-prefe
 import { ToastProvider } from "@/theme/toast";
 import { AuthProvider, useAuth } from "@/providers/AuthProvider";
 import { useResetCacheOnSignOut } from "@/features/auth/use-reset-cache-on-sign-out";
+import { usePushRegistration } from "@/features/push/use-push-registration";
 import { Platform, View, useColorScheme } from "react-native";
 
 SplashScreen.preventAutoHideAsync();
@@ -55,6 +56,7 @@ function AppGate() {
 /** Resuelve el modo efectivo: la preferencia manda sobre el sistema. */
 function ThemedApp() {
   useResetCacheOnSignOut();
+  usePushRegistration();
   const system = useColorScheme();
   const { preference } = useThemePreference();
   const mode = preference === "system" ? (system === "dark" ? "dark" : "light") : preference;

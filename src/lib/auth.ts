@@ -15,6 +15,7 @@ import type { AuthChangeEvent, Session, Subscription } from "@supabase/supabase-
 import { supabase } from "./supabase";
 import { AUTH_FAILURE, AuthFailure, toAuthFailure } from "./auth-errors";
 import { CommandError, invokeCommand } from "./commands";
+import { unregisterPushToken } from "./push-notifications";
 
 // Tipos de sesión para el resto de la app, que no puede importar supabase-js (P-12).
 export type { AuthChangeEvent, Session, Subscription, User } from "@supabase/supabase-js";
@@ -69,12 +70,22 @@ export async function signUp(
 /**
  * Req. 4.1: cierra sesión y borra el JWT de SecureStore.
  *
+ * Revoca el token de push ANTES de cerrar sesión (OBS-42): borrar la fila
+ * de `device_push_tokens` necesita el JWT vigente por RLS, así que después
+ * de `auth.signOut()` ya sería tarde. Un fallo acá tampoco bloquea el
+ * logout — el dispositivo puede quedar con un token huérfano, que el
+ * backend descarta solo cuando Expo lo reporta inválido.
+ *
  * Supabase borra la sesión local aunque falle la revocación en el
  * servidor (p. ej. sin red). Ese fallo no deja al usuario con sesión en el
  * dispositivo, así que se registra y no se propaga: el logout local ya
  * ocurrió y la UI debe continuar hacia el login.
  */
 export async function signOut(): Promise<void> {
+  await unregisterPushToken().catch((error: unknown) => {
+    console.warn(`[auth] no se pudo revocar el token de push: ${String(error)}`);
+  });
+
   const { error } = await supabase.auth.signOut();
   if (error) {
     const failure = toAuthFailure(error);

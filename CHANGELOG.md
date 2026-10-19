@@ -5,6 +5,20 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-56 · Pantalla de pago en `reserva/[id].tsx`: botón "Pagar" visible
+  cuando `paymentStatus === 'not_started'` y la reserva está en
+  `requested`/`accepted`. `useCheckoutFlow`
+  (`src/features/booking/use-checkout-flow.ts`) inicia el checkout
+  (`startCheckout`), abre la página de Webpay con
+  `WebBrowser.openAuthSessionAsync` hacia el deep link
+  (`Linking.createURL('pago/retorno')`, resuelve a `ventuapp://pago/retorno`
+  por el `scheme` de `app.json`) y, al volver, confirma el `token` contra
+  el backend (`commitCheckout`, `action: "commit"`) — volver del navegador
+  nunca es por sí solo una confirmación de pago (R-02). Verificado en vivo
+  contra Supabase real: el flujo corre sin CORS ni errores hasta la llamada
+  al PSP, que falla con `401 Not Authorized` porque las credenciales de
+  Transbank configuradas no son válidas — pendiente de credenciales reales,
+  no es un bug de la app.
 - OBS-56 · Edge Function pública `webpay-return`: puente entre el retorno
   server-to-server de Transbank (`POST token_ws`/`TBK_TOKEN` al
   `return_url`) y el deep link de la app — un scheme no puede recibir ese

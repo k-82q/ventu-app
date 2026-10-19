@@ -5,6 +5,31 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-42 · Registro, rotación y revocación del token de push, y deep link
+  al tocar una notificación. `src/lib/push-notifications.ts`: pide permiso
+  si falta, obtiene el token de Expo (`getExpoPushTokenAsync`) y lo
+  guarda en `device_push_tokens` (`upsert` por `expo_token`, que es
+  `unique`); `addTokenRotationListener` vuelve a pedir el token cuando el
+  SDK avisa que rotó, en vez de asumir la forma del payload nativo del
+  callback. `src/lib/push-deeplinks.ts`: escucha el tap de una
+  notificación (app abierta o en segundo plano) y la recuperación del
+  tap que abrió la app desde cerrada (`getLastNotificationResponseAsync`,
+  con `clearLastNotificationResponseAsync` después para no repetir la
+  navegación en el próximo arranque) — ambos solo leen `data.deeplink`,
+  nunca el texto del push. `use-push-registration.ts`
+  (`src/features/push/`), conectado en `_layout.tsx`: registra el token
+  al iniciar sesión, invalida toda la caché de TanStack Query al abrir un
+  deep link (la pantalla de destino reconsulta el backend, no confía en
+  el push) y navega con `router.push`. `src/lib/auth.ts#signOut` revoca
+  el token ANTES de cerrar sesión — después ya no hay JWT para pasar la
+  RLS del `delete`. Dependencia nueva: `expo-notifications`
+  (`npx expo install`, versión resuelta por el SDK). Nuevo plugin
+  `expo-notifications` en `app.json`.
+  **Sin probar en vivo:** falta `extra.eas.projectId` en `app.json`
+  (requiere vincular el proyecto a una cuenta/org de Expo, `eas init` —
+  decisión de cuenta, no de código); sin eso el registro se omite en
+  silencio. Además Expo Go no recibe push remotos desde el SDK 53 — hace
+  falta un development build para probar esto de punta a punta.
 - OBS-96 · Alta con consentimiento legal versionado registrado server-side.
   Edge Function `auth-signup`: valida que cada `{slug, version}` aceptado
   siga siendo la publicación vigente de `legal_documents` (rechaza con

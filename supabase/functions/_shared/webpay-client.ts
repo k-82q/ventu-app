@@ -1,0 +1,86 @@
+// Webpay Plus REST client. Credentials are read only inside the Edge Function.
+
+export type PspOrder = {
+  orderId: string;
+  checkoutUrl: string;
+  token: string;
+  url: string;
+  buyOrder: string;
+  sessionId: string;
+};
+
+export type PspResult = Record<string, unknown>;
+
+export type PspClient = {
+  createOrder(input: { paymentId: string; amountClp: number; buyOrder: string }): Promise<PspOrder>;
+  commit(token: string): Promise<PspResult>;
+  status(token: string): Promise<PspResult>;
+};
+
+function required(name: string): string {
+  const value = Deno.env.get(name)?.trim();
+  if (!value) throw new Error(`MISSING_ENV_${name}`);
+  return value;
+}
+
+function apiBase(): string {
+  const environment = (Deno.env.get("WEBPAY_ENVIRONMENT") ?? "integration").toLowerCase();
+  if (environment === "integration") return "https://webpay3gint.transbank.cl/rswebpaytransaction/api/webpay/v1.2/transactions";
+  if (environment === "production") return "https://webpay3g.transbank.cl/rswebpaytransaction/api/webpay/v1.2/transactions";
+  throw new Error("INVALID_WEBPAY_ENVIRONMENT");
+}
+
+function headers(): HeadersInit {
+  return {
+    "Content-Type": "application/json",
+    "Tbk-Api-Key-Id": required("WEBPAY_COMMERCE_CODE"),
+    "Tbk-Api-Key-Secret": required("WEBPAY_API_KEY"),
+  };
+}
+
+async function request(path: string, init: RequestInit): Promise<PspResult> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const response = await fetch(`${apiBase()}${path}`, {
+      ...init,
+      headers: { ...headers(), ...(init.headers ?? {}) },
+      signal: controller.signal,
+    });
+    const body = await response.json().catch(() => null);
+    if (!response.ok || !body || typeof body !== "object") throw new Error("WEBPAY_REQUEST_FAILED");
+    return body as PspResult;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+function text(body: PspResult, key: string): string {
+  const value = body[key];
+  if (typeof value !== "string" || !value) throw new Error("WEBPAY_INVALID_RESPONSE");
+  return value;
+}
+
+export const webpayClient: PspClient = {
+  async createOrder({ paymentId, amountClp, buyOrder }) {
+    const sessionId = `vnt-${paymentId}`;
+    const body = await request("", {
+      method: "POST",
+      body: JSON.stringify({
+        buy_order: buyOrder,
+        session_id: sessionId,
+        amount: amountClp,
+        return_url: required("WEBPAY_RETURN_URL"),
+      }),
+    });
+    const token = text(body, "token");
+    const url = text(body, "url");
+    return { orderId: buyOrder, checkoutUrl: url, token, url, buyOrder, sessionId };
+  },
+  commit(token) {
+    return request(`/${encodeURIComponent(token)}`, { method: "PUT", body: "{}" });
+  },
+  status(token) {
+    return request(`/${encodeURIComponent(token)}`, { method: "GET" });
+  },
+};

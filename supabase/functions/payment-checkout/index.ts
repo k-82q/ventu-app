@@ -3,7 +3,7 @@
 // client-supplied money or identity fields.
 
 import { createClient } from "npm:@supabase/supabase-js@2.117.2";
-import { webpayClient, type PspClient, type PspOrder, type PspResult } from "./psp-client.ts";
+import { webpayClient, type PspClient, type PspOrder, type PspResult } from "../_shared/webpay-client.ts";
 
 export type CheckoutInput = { bookingId: string; actorId: string; idempotencyKey: string };
 export type CheckoutResult = {

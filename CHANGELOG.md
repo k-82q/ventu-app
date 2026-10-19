@@ -5,6 +5,21 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-76 · `payment-reconcile`: job diario que concilia los pagos locales
+  contra Webpay y alerta divergencias, sin ajustar saldos. Nuevas tablas
+  `reconciliation_reports`/`reconciliation_items` (RLS solo lectura para
+  `profiles.is_admin`, escritura únicamente por `service_role`). El job
+  compara cada `payments` del período (monto y si ambos lados están de
+  acuerdo en que está autorizado) contra `webpayClient.status(token)` —
+  movido a `supabase/functions/_shared/webpay-client.ts` para que
+  `payment-checkout` y este job compartan el mismo cliente. Si hay
+  divergencias, encola una alerta por email (outbox existente, nuevo
+  `template_key` `payment_reconciliation.divergence`) a cada admin.
+  Detalle de decisiones (qué cuenta como "autorizado" en Webpay, por qué
+  solo email, por qué no hay dedupe entre corridas) en
+  `docs/backend/obs-76-payment-reconcile.md`. Autenticado con un token de
+  worker estático, mismo patrón que `outbox-worker` (OBS-33) — sin
+  desplegar ni programar el cron en este cambio.
 - OBS-42 · Registro, rotación y revocación del token de push, y deep link
   al tocar una notificación. `src/lib/push-notifications.ts`: pide permiso
   si falta, obtiene el token de Expo (`getExpoPushTokenAsync`) y lo

@@ -33,6 +33,14 @@ export type ConfirmationStatus =
   | "expired"
   | "blocked_by_case";
 
+export type OnboardingStatus = "started" | "docs_pending" | "complete";
+
+export interface ProviderOnboarding {
+  status: OnboardingStatus;
+  payoutReady: boolean;
+  hasBankAccount: boolean;
+}
+
 export interface Category {
   id: string;
   slug: string;

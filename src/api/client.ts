@@ -3,7 +3,7 @@
  */
 
 import { invokeCommand } from "@/lib/commands";
-import type { Booking, BookingStatus, Earnings } from "./types";
+import type { Booking, BookingStatus } from "./types";
 
 // ── Catálogo (Supabase) ─────────────────────────────────────────
 export {
@@ -38,6 +38,9 @@ export { getMyServices, createService, setServiceActive, deleteService } from ".
 export type { CreateServiceInput } from "./maestro-services";
 export { getMyAvailability, createAvailabilitySlot, deleteAvailabilitySlot } from "./maestro-availability";
 export { getBankAccount, saveBankAccount } from "./maestro-bank";
+export { getProviderOnboarding } from "./maestro-onboarding";
+export type { ProviderOnboarding } from "./types";
+export { getEarnings } from "./maestro-earnings";
 
 // ── Reservas (Supabase lecturas) ────────────────────────────────
 export {
@@ -60,19 +63,6 @@ export type { LegalDocument } from "./legal";
 
 // ── Notificaciones (Supabase) ───────────────────────────────────
 export { getNotifications, getNotificationPrefs } from "./notifications-api";
-
-// ── Ingresos del maestro (pendiente integración PSP) ────────────
-export async function getEarnings(): Promise<Earnings> {
-  return {
-    monthLabel: new Date().toLocaleDateString("es-CL", { month: "long", year: "numeric" }),
-    monthTotalClp: 0,
-    monthDelta: "—",
-    heldClp: 0,
-    heldNote: "Sin retenciones activas",
-    payoutNote: "Pendiente activación de pagos",
-    movements: [],
-  };
-}
 
 // ── Mutaciones (Edge Functions) ─────────────────────────────────
 

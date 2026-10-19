@@ -320,6 +320,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   de almacenamiento (P-16).
 
 ### Fixed
+- OBS-33/OBS-42 · El worker del outbox (`outbox-worker/worker.ts`) armaba el
+  payload de push con `data: { bookingId: ... }` y nunca incluía `deeplink` —
+  el tap de una notificación no tenía con qué navegar, aunque la plantilla ya
+  calculaba `template.deeplink` para el canal `in_app`. El cliente móvil
+  (OBS-42) lee exactamente `data.deeplink`, así que sin este fix el AC "al
+  tocar el push, la app abre la ruta correcta" no se podía cumplir con nada
+  desplegado hoy. Ahora el push lleva `deeplink` además de `bookingId`
+  (se conserva por compatibilidad). Test nuevo en
+  `outbox-handler-push.test.ts` fija el contrato.
 - OBS-67 · `confirm_service_completion` perdía `failed_attempts` en cada intento
   inválido/bloqueado: la función hacía el `UPDATE` y después `RAISE EXCEPTION`
   para avisar al Edge Function, y la excepción sin capturar revertía toda la

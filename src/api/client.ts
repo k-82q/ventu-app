@@ -52,6 +52,10 @@ export { getSlots } from "./availability-api";
 export { startCheckout, commitCheckout } from "./payment";
 export type { StartCheckoutResult, CommitCheckoutResult, PspOrder } from "./payment";
 
+// ── Documentos legales (Supabase) ────────────────────────────────
+export { getPublishedLegalDocuments } from "./legal";
+export type { LegalDocument } from "./legal";
+
 // ── Notificaciones (Supabase) ───────────────────────────────────
 export { getNotifications, getNotificationPrefs } from "./notifications-api";
 

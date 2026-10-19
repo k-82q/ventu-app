@@ -11,21 +11,29 @@ import { Alert as VAlert, Button, Field, Input } from "@/theme/components.native
 import { AuthFormLayout } from "@/components/AuthFormLayout";
 import { AuthSwitchLink } from "@/components/AuthSwitchLink";
 import { EmailField, PasswordField } from "@/components/AuthFields";
+import { LegalConsentList } from "@/components/LegalConsentList";
 import { useAuth } from "@/providers/AuthProvider";
 import { registerSchema } from "@/features/auth/schemas";
 import { AUTH_FLOW } from "@/features/auth/messages";
 import { useAuthForm } from "@/features/auth/use-auth-form";
+import { useLegalDocuments } from "@/features/auth/use-legal-documents";
 
 export default function Register() {
   const router = useRouter();
   const { signUp } = useAuth();
   const [sentTo, setSentTo] = React.useState<string | null>(null);
+  const legalDocs = useLegalDocuments();
+  const [accepted, setAccepted] = React.useState<Record<string, boolean>>({});
+  const toggleAccepted = (slug: string) => setAccepted((prev) => ({ ...prev, [slug]: !prev[slug] }));
+  const allAccepted = !!legalDocs.data?.length && legalDocs.data.every((doc) => accepted[doc.slug]);
+
   const form = useAuthForm({
     schema: registerSchema,
     initial: { fullName: "", email: "", password: "" },
     flow: AUTH_FLOW.Register,
     onValid: async (v) => {
-      const result = await signUp(v.email, v.password, v.fullName);
+      const acceptances = (legalDocs.data ?? []).map((doc) => ({ slug: doc.slug, version: doc.version }));
+      const result = await signUp(v.email, v.password, v.fullName, acceptances);
       if (result.needsEmailConfirmation) setSentTo(v.email);
     },
   });
@@ -59,8 +67,15 @@ export default function Register() {
         isNew
         onSubmit={form.submit}
       />
+      <LegalConsentList
+        documents={legalDocs.data}
+        isPending={legalDocs.isPending}
+        isError={legalDocs.isError}
+        accepted={accepted}
+        onToggle={toggleAccepted}
+      />
       {form.failure ? <VAlert tone="destructive" title={form.failure.title}>{form.failure.body}</VAlert> : null}
-      <Button size="lg" loading={form.pending} disabled={form.pending} onPress={form.submit}>
+      <Button size="lg" loading={form.pending} disabled={form.pending || !allAccepted} onPress={form.submit}>
         {form.pending ? "Creando cuenta…" : "Crear cuenta"}
       </Button>
     </AuthFormLayout>

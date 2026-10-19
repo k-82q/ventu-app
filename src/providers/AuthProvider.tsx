@@ -20,7 +20,12 @@ type AuthContextValue = {
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   /** Devuelve si hay que confirmar el correo antes de entrar (req. 3.3). */
-  signUp: (email: string, password: string, fullName: string) => Promise<SignUpResult>;
+  signUp: (
+    email: string,
+    password: string,
+    fullName: string,
+    acceptances: { slug: string; version: string }[],
+  ) => Promise<SignUpResult>;
   signOut: () => Promise<void>;
 };
 

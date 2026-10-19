@@ -59,11 +59,21 @@ resumen** — nunca al revés.
   estaba mergeada pero nunca desplegada), `provider_bank_accounts`
   (`20261009000100`) y el fix de recursión infinita en `profiles_update_own`
   (`20261009000200`, ver Invariantes más abajo).
+- OBS-41: Solicitudes del maestro gatean Aceptar/Rechazar por
+  `booking-permissions` (OBS-97) en vez de mostrarlos siempre; conflicto 409
+  invalida y refresca la pantalla.
 - OBS-42: registro/rotación/revocación de token push (`src/lib/
   push-notifications.ts`) y deep link al tocar una notificación
   (`src/lib/push-deeplinks.ts`, `src/features/push/use-push-registration.ts`
   wired en `_layout.tsx`) — ver bloqueador de EAS más abajo, código listo
   pero sin probar en vivo todavía.
+- OBS-76: `payment-reconcile` concilia pagos locales contra Webpay y
+  alerta divergencias por email a `profiles.is_admin`, sin ajustar saldos.
+  Tablas nuevas `reconciliation_reports`/`reconciliation_items`. Cliente de
+  Webpay movido a `supabase/functions/_shared/webpay-client.ts` (lo
+  comparten `payment-checkout` y este job). Detalle en
+  `docs/backend/obs-76-payment-reconcile.md`. Sin desplegar ni programar
+  el cron todavía.
 
 **Pendiente (bloqueadores primero):**
 - **OBS-42 sin probar en vivo — falta vincular el proyecto a EAS.**
@@ -75,16 +85,11 @@ resumen** — nunca al revés.
   quien tenga esa cuenta. Además, desde el SDK 53 Expo Go **no recibe
   push remotos**: probar esto en serio requiere un development build
   (`eas build --profile development` o `expo run:android`/`run:ios`).
-- OBS-41 (parcial): Solicitudes del maestro gatean Aceptar/Rechazar por
-  `booking-permissions` (OBS-97) en vez de mostrarlos siempre; conflicto
-  409 invalida y refresca la pantalla. Falta la subtarea de deep link de
-  push (bloqueada por OBS-42, ver Pendiente).
-
-**Pendiente (bloqueadores primero):**
-- OBS-42: Push notifications. Ya existe `push-dispatch` desplegada en
-  Supabase (`supabase functions list`) pero el cliente no registra tokens
-  (`device_push_tokens`) ni la consume. También bloquea terminar OBS-41
-  (deep link a la solicitud correcta al abrir el push).
+- **OBS-76 sin desplegar**: falta `supabase secrets set
+  RECONCILE_WORKER_TOKEN=...`, `supabase functions deploy
+  payment-reconcile --no-verify-jwt` y programar el cron diario (ver doc) —
+  con confirmación explícita antes de desplegar, como el resto de esta
+  semana.
 - Ingresos del maestro: `getEarnings()` sigue en `src/api/client.ts` a la
   espera de la integración PSP (ver comentario en el archivo).
 - Medios de pago: «Agregar tarjeta con Webpay» sigue con toast a propósito

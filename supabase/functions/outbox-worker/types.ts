@@ -77,7 +77,7 @@ export type AckSuccessInput = {
   title?: string;
   body?: string;
   deeplink?: string;
-  kind?: "booking";
+  kind?: "booking" | "payment" | "system";
   invalidTokenIds?: string[];
 };
 

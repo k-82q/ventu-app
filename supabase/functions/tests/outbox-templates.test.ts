@@ -23,3 +23,19 @@ Deno.test("renderTemplate still dispatches booking.* to the existing renderer", 
 Deno.test("renderTemplate rejects a service_confirmation payload missing the code", () => {
   assertThrows(() => renderTemplate("service_confirmation.requested", { booking_id: BOOKING_ID }));
 });
+
+Deno.test("renderTemplate dispatches payment_reconciliation.* without requiring a deeplink", () => {
+  const template = renderTemplate("payment_reconciliation.divergence", {
+    report_id: "report-1",
+    divergence_count: 3,
+  });
+  assertEquals(template.kind, "system");
+  assertEquals(template.deeplink, undefined);
+  assert(template.body.includes("3"));
+});
+
+Deno.test("renderTemplate rejects a payment_reconciliation payload with a non-numeric count", () => {
+  assertThrows(() =>
+    renderTemplate("payment_reconciliation.divergence", { report_id: "report-1", divergence_count: "3" })
+  );
+});

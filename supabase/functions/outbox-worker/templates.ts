@@ -1,11 +1,13 @@
 type BookingPayload = { booking_id?: unknown; to_status?: unknown };
 type ServiceConfirmationPayload = { booking_id?: unknown; code?: unknown };
+type ReconciliationPayload = { report_id?: unknown; divergence_count?: unknown };
 
 export type NotificationTemplate = {
-  kind: "booking";
+  kind: "booking" | "system";
   title: string;
   body: string;
-  deeplink: string;
+  /** Sin pantalla de destino todavía (p. ej. alertas de operaciones sin UI admin). */
+  deeplink?: string;
 };
 
 const STATUS_COPY: Record<string, [string, string]> = {
@@ -68,12 +70,35 @@ export function renderServiceConfirmationTemplate(
   };
 }
 
+export function renderReconciliationTemplate(
+  templateKey: string,
+  payload: ReconciliationPayload,
+): NotificationTemplate {
+  if (templateKey !== "payment_reconciliation.divergence") {
+    throw new Error("UNKNOWN_TEMPLATE");
+  }
+  if (
+    typeof payload.report_id !== "string" ||
+    typeof payload.divergence_count !== "number"
+  ) {
+    throw new Error("INVALID_TEMPLATE_PAYLOAD");
+  }
+  return {
+    kind: "system",
+    title: "Divergencias de conciliación de pagos",
+    body: `El reporte ${payload.report_id} encontró ${payload.divergence_count} divergencia(s) contra el PSP.`,
+  };
+}
+
 export function renderTemplate(
   templateKey: string,
   payload: Record<string, unknown>,
 ): NotificationTemplate {
   if (templateKey.startsWith("service_confirmation.")) {
     return renderServiceConfirmationTemplate(templateKey, payload);
+  }
+  if (templateKey.startsWith("payment_reconciliation.")) {
+    return renderReconciliationTemplate(templateKey, payload);
   }
   return renderBookingTemplate(templateKey, payload);
 }

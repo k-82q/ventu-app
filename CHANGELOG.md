@@ -5,6 +5,27 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-96 · Alta con consentimiento legal versionado registrado server-side.
+  Edge Function `auth-signup`: valida que cada `{slug, version}` aceptado
+  siga siendo la publicación vigente de `legal_documents` (rechaza con
+  `LEGAL_VERSION_STALE` si cambió o está incompleto), crea la cuenta vía
+  `auth.signUp()` (mismo comportamiento de "revisa tu correo" / no
+  enumeración de usuarios que ya existía) y recién ahí registra una
+  aceptación por documento con el `user_id` recién creado — nunca acepta
+  `user_id`, `document_hash` ni `accepted_at` del cliente. Nueva RPC
+  `record_legal_acceptance_for_signup` (solo `service_role`): variante de
+  `record_legal_acceptance` (Capstone, OBS-48) que recibe el actor
+  explícito en vez de derivarlo de `auth.uid()`, porque durante el alta
+  todavía no existe sesión. Móvil: `register.tsx` lee los documentos
+  publicados (`legal_documents`, RLS permite `anon`), muestra un switch +
+  texto completo por documento (`LegalConsentList`/`LegalDocumentSheet`) y
+  no habilita "Crear cuenta" hasta aceptar todos; `src/lib/auth.ts#signUp`
+  pasa de llamar `supabase.auth.signUp()` directo a invocar `auth-signup`.
+  Verificado en vivo contra Supabase real: el query de documentos
+  publicados resuelve correctamente (confirmado en consola, `status:
+  success`); hoy devuelve una lista vacía porque ningún documento legal
+  está publicado todavía en la base compartida — paso previo pendiente,
+  de contenido/producto, no de código.
 - OBS-56 · Pantalla de pago en `reserva/[id].tsx`: botón "Pagar" visible
   cuando `paymentStatus === 'not_started'` y la reserva está en
   `requested`/`accepted`. `useCheckoutFlow`

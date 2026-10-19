@@ -10,6 +10,16 @@ import type { BookingStatus } from "@/api/types";
 
 type Envelope<T> = { ok: true; data: T } | { ok: false; error: { code: string; message: string } };
 
+/** Conserva el `code` del backend — algunos llamadores necesitan distinguir casos (p. ej. OBS-96). */
+export class CommandError extends Error {
+  readonly code?: string;
+  constructor(message: string, code?: string) {
+    super(message);
+    this.name = "CommandError";
+    this.code = code;
+  }
+}
+
 export type Commands = {
   "booking-create": {
     serviceId: string;
@@ -25,6 +35,12 @@ export type Commands = {
   "payment-checkout":
     | { bookingId: string }
     | { action: "commit" | "status"; paymentId: string; token: string };
+  "auth-signup": {
+    email: string;
+    password: string;
+    fullName: string;
+    acceptances: { slug: string; version: string }[];
+  };
 };
 
 export async function invokeCommand<K extends keyof Commands, T = unknown>(
@@ -38,16 +54,16 @@ export async function invokeCommand<K extends keyof Commands, T = unknown>(
 
   if (error) {
     if (!(error instanceof FunctionsHttpError)) {
-      throw new Error("Esta acción aún no está disponible. Intenta más tarde.");
+      throw new CommandError("Esta acción aún no está disponible. Intenta más tarde.");
     }
     const res = error.context as Response;
     const payload = (await res.json().catch(() => null)) as Envelope<T> | null;
-    if (payload && !payload.ok) throw new Error(payload.error.message);
-    throw new Error(res.status === 404
+    if (payload && !payload.ok) throw new CommandError(payload.error.message, payload.error.code);
+    throw new CommandError(res.status === 404
       ? "Esta acción aún no está disponible. Intenta más tarde."
       : "No pudimos completar la acción. Intenta de nuevo.");
   }
 
-  if (!data?.ok) throw new Error("No pudimos completar la acción. Intenta de nuevo.");
+  if (!data?.ok) throw new CommandError("No pudimos completar la acción. Intenta de nuevo.");
   return data.data;
 }

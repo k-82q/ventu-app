@@ -15,6 +15,8 @@ export const AUTH_FAILURE = {
   WeakPassword: "weak_password",
   RateLimited: "rate_limited",
   Network: "network",
+  /** OBS-96: los documentos legales cambiaron entre que se mostraron y se enviaron. */
+  LegalVersionStale: "legal_version_stale",
   Unknown: "unknown",
 } as const;
 

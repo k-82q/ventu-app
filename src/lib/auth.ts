@@ -13,7 +13,8 @@
 import type { AuthChangeEvent, Session, Subscription } from "@supabase/supabase-js";
 
 import { supabase } from "./supabase";
-import { AUTH_FAILURE, toAuthFailure } from "./auth-errors";
+import { AUTH_FAILURE, AuthFailure, toAuthFailure } from "./auth-errors";
+import { CommandError, invokeCommand } from "./commands";
 
 // Tipos de sesión para el resto de la app, que no puede importar supabase-js (P-12).
 export type { AuthChangeEvent, Session, Subscription, User } from "@supabase/supabase-js";
@@ -33,21 +34,36 @@ export async function signIn(email: string, password: string): Promise<Session> 
 }
 
 /**
- * Req. 3.1: crea la cuenta. `full_name` va en `options.data` para que el
- * trigger `handle_new_user` lo copie a `profiles`.
+ * Req. 3.1 + OBS-96: crea la cuenta a través de `auth-signup`, que valida
+ * server-side que los documentos legales aceptados siguen vigentes y
+ * registra el consentimiento con el `user_id` recién creado — nunca se
+ * envían `user_id`, hash ni `accepted_at` desde el cliente.
  *
- * Si el correo ya existe y la confirmación está activa, Supabase responde
- * igual que un registro nuevo (sin sesión): se muestra «Revisa tu correo»
- * y no se filtra la existencia de la cuenta (req. 3.2).
+ * Si el correo ya existe y la confirmación está activa, el backend
+ * responde igual que un alta nueva (sin sesión): se muestra «Revisa tu
+ * correo» y no se filtra la existencia de la cuenta (req. 3.2) — el mismo
+ * comportamiento que ya tenía `supabase.auth.signUp()`, ahora detrás del
+ * Edge Function.
  */
-export async function signUp(email: string, password: string, fullName: string): Promise<SignUpResult> {
-  const { data, error } = await supabase.auth.signUp({
-    email: email.trim(),
-    password,
-    options: { data: { full_name: fullName.trim() } },
-  });
-  if (error) throw toAuthFailure(error);
-  return { session: data.session, needsEmailConfirmation: data.session === null };
+export async function signUp(
+  email: string,
+  password: string,
+  fullName: string,
+  acceptances: { slug: string; version: string }[],
+): Promise<SignUpResult> {
+  try {
+    const result = await invokeCommand("auth-signup", { email: email.trim(), password, fullName: fullName.trim(), acceptances });
+    const typed = result as { session: Session | null; needsEmailConfirmation: boolean };
+    return typed;
+  } catch (error) {
+    if (error instanceof CommandError && error.code === "LEGAL_VERSION_STALE") {
+      throw new AuthFailure(AUTH_FAILURE.LegalVersionStale, { cause: error });
+    }
+    if (error instanceof CommandError && error.code === "WEAK_PASSWORD") {
+      throw new AuthFailure(AUTH_FAILURE.WeakPassword, { cause: error });
+    }
+    throw toAuthFailure(error);
+  }
 }
 
 /**

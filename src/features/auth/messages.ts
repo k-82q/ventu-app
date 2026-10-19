@@ -35,6 +35,10 @@ const COMMON: Record<Exclude<AuthFailureKind, typeof AUTH_FAILURE.InvalidCredent
     title: "Sin conexión, intenta de nuevo",
     body: "Revisa tu conexión a internet. No se envió nada.",
   },
+  legal_version_stale: {
+    title: "Los términos cambiaron",
+    body: "Vuelve a revisar los documentos antes de crear tu cuenta.",
+  },
   unknown: {
     title: "Algo salió mal",
     body: "Inténtalo de nuevo en unos minutos.",

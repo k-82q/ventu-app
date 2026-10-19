@@ -8,12 +8,19 @@
    día calendario completo anterior (aproximado a `UTC-3` fijo — no es un
    corte contable exacto, alcanza para un reporte diario).
 3. Crea una fila en `reconciliation_reports` (`status = 'running'`).
-4. Por cada `payments` del período con `psp_token` no nulo, pide el estado a
-   Webpay (`webpayClient.status`, en `_shared/webpay-client.ts`) y compara:
-   - `amount_clp` distinto → `amount_mismatch`.
-   - Si el monto coincide, compara si ambos lados están de acuerdo en que el
-     pago está autorizado (`AUTHORIZED_LOCAL_STATUSES` vs `status ===
-     'AUTHORIZED'` de Webpay) → `status_mismatch` si no coinciden.
+4. Por cada `payments` del período con `raw->>'token'` no nulo (el token real
+   de Webpay — `psp_reference` es nuestro buy_order, Webpay no lo acepta en
+   `status()`; ver `record_payment_checkout_result`, 20261018235000), pide el
+   estado a Webpay (`webpayClient.status`, en `_shared/webpay-client.ts`) y
+   compara contra `gross_amount`:
+   - `amount` distinto → `amount_mismatch`.
+   - Si el monto coincide, compara si ambos lados están de acuerdo en que la
+     plata ya se capturó: Webpay en `AUTHORIZED`/`CAPTURED`/
+     `PARTIALLY_NULLIFIED` vs. nuestro `status` en
+     `paid`/`release_pending`/`released`/`refunded`/`disputed` (vocabulario
+     real tomado de `record_payment_checkout_result`, la única función de
+     este repo que ya valida una respuesta real de Webpay) →
+     `status_mismatch` si no coinciden.
    - Sin respuesta del PSP (red, token no encontrado) → `psp_not_found`.
    - Nada de lo anterior → coincide; no se guarda fila, solo se cuenta.
 5. Cada divergencia queda como fila en `reconciliation_items`. El reporte
@@ -25,11 +32,11 @@
 
 ## Decisiones y supuestos (revisar si Webpay se comporta distinto)
 
-- El único estado de Webpay que se trata como "autorizado" es la cadena
-  literal `AUTHORIZED`. Cualquier otro valor (`FAILED`, `NULLIFIED`,
-  `REVERSED`, etc.) cuenta como "no autorizado" para la comparación. Si en
-  integración real aparecen más estados que deberían tratarse distinto,
-  ajustar `AUTHORIZED_LOCAL_STATUSES`/`classifyDivergence` en `compare.ts`.
+- `AUTHORIZED`/`CAPTURED`/`PARTIALLY_NULLIFIED` son los únicos estados de
+  Webpay que cuentan como "ya capturado" — el resto (`FAILED`, `REJECTED`,
+  `NULLIFIED`, `REVERSED`, `INITIALIZED`) cuenta como "todavía no". Si en
+  integración real aparecen más estados, ajustar `PSP_CAPTURED_STATUSES`/
+  `classifyDivergence` en `compare.ts`.
 - No hay endpoint de Webpay para listar transacciones de un período: el job
   itera los pagos locales y pide el estado uno por uno con el mismo
   `status(token)` que ya usa `payment-checkout`. No se inventó ninguna

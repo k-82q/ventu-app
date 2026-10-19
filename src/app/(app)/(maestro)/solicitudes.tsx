@@ -4,18 +4,24 @@
  */
 
 import React from "react";
-import { Pressable, ScrollView, View } from "react-native";
-import { Avatar, Card, Price, Skeleton, StatusBadge, Text } from "@/theme/components.native";
+import { ScrollView, View } from "react-native";
+import { Card, Skeleton, Text } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
-import { radius, space } from "@/theme/tokens";
+import { space } from "@/theme/tokens";
 import { MaestroHeader } from "@/components/MaestroHeader";
-import { useJobRequests, useRespondJobRequest } from "@/features/maestro/queries";
+import { SolicitudCard } from "@/components/SolicitudCard";
+import { useToast } from "@/theme/toast";
+import { useBookingPermissions, useJobRequests, useRespondJobRequest } from "@/features/maestro/queries";
 
 export default function Solicitudes() {
   const c = useTheme();
+  const toast = useToast();
   const requests = useJobRequests();
+  const permissions = useBookingPermissions(requests.data?.map((r) => r.id) ?? []);
   const respond = useRespondJobRequest();
   const count = requests.data?.length ?? 0;
+
+  const permsById = new Map(permissions.data?.map((p) => [p.bookingId, p.allowedTransitions]));
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
@@ -39,61 +45,19 @@ export default function Solicitudes() {
           </Card>
         ) : (
           requests.data?.map((s) => (
-            <Card key={s.id} style={{ gap: space[2] + 2, padding: space[3] + 2 }}>
-              <View style={{ flexDirection: "row", alignItems: "flex-start", gap: space[3] }}>
-                <Avatar initials={s.clientInitials} />
-                <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                  <Text variant="title">{s.clientName}</Text>
-                  <Text variant="bodySm" tone="muted">
-                    {s.serviceName} · {s.comuna}
-                  </Text>
-                  <Text variant="bodySm" tone="muted" style={{ fontVariant: ["tabular-nums"] }}>
-                    {s.slotLabel}
-                  </Text>
-                </View>
-                <View style={{ alignItems: "flex-end", gap: 5 }}>
-                  <Price value={s.amountClp} size={17} />
-                  {s.isNew && <StatusBadge tone="success">Nueva</StatusBadge>}
-                </View>
-              </View>
-              <View style={{ flexDirection: "row", gap: space[2] }}>
-                <Pressable
-                  onPress={() => respond.mutate({ requestId: s.id, expectedStatus: s.status, action: "reject" })}
-                  disabled={respond.isPending}
-                  accessibilityRole="button"
-                  style={{
-                    flex: 1,
-                    height: 44,
-                    borderRadius: radius.control,
-                    borderWidth: 1,
-                    borderColor: c.input,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    opacity: respond.isPending ? 0.55 : 1,
-                  }}
-                >
-                  <Text variant="bodySm" style={{ fontFamily: "Inter-Bold" }}>Rechazar</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => respond.mutate({ requestId: s.id, expectedStatus: s.status, action: "accept" })}
-                  disabled={respond.isPending}
-                  accessibilityRole="button"
-                  style={({ pressed }) => ({
-                    flex: 2,
-                    height: 44,
-                    borderRadius: radius.control,
-                    backgroundColor: pressed ? c.primaryActive : c.primary,
-                    alignItems: "center",
-                    justifyContent: "center",
-                    opacity: respond.isPending ? 0.55 : 1,
-                  })}
-                >
-                  <Text variant="bodySm" style={{ color: c.primaryForeground, fontFamily: "Inter-Bold" }}>
-                    Aceptar {s.slotLabel.split(" ")[0].toLowerCase()}
-                  </Text>
-                </Pressable>
-              </View>
-            </Card>
+            <SolicitudCard
+              key={s.id}
+              request={s}
+              allowedTransitions={permsById.get(s.id)}
+              permissionsReady={!permissions.isPending}
+              pending={respond.isPending && respond.variables?.requestId === s.id}
+              onRespond={(action) =>
+                respond.mutate(
+                  { requestId: s.id, expectedStatus: s.status, action },
+                  { onError: (e) => toast(e instanceof Error ? e.message : "No pudimos actualizar la solicitud") },
+                )
+              }
+            />
           ))
         )}
         <Text variant="caption" tone="muted" style={{ paddingTop: space[1] }}>

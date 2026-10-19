@@ -118,6 +118,13 @@ export interface JobRequest {
   isNew: boolean;
 }
 
+/** Transiciones que el backend permite ahora mismo para esa reserva (`booking-permissions`). */
+export interface BookingPermission {
+  bookingId: string;
+  status: BookingStatus;
+  allowedTransitions: BookingStatus[];
+}
+
 export interface Movement {
   id: string;
   clientName: string;

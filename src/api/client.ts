@@ -47,6 +47,8 @@ export {
   getJobRequests,
 } from "./bookings-api";
 export { getSlots } from "./availability-api";
+export { getBookingPermissions } from "./booking-permissions";
+export type { BookingPermission } from "./types";
 
 // ── Checkout de pago (Edge Functions) ────────────────────────────
 export { startCheckout, commitCheckout } from "./payment";

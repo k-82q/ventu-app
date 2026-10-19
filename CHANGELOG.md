@@ -30,12 +30,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   `payment_status` distinto de `not_started`), y registra la fila en
   `payments` (OBS-50) en `status = 'pending'` antes de tocar el PSP. El
   cliente del PSP vive detrás de una interfaz inyectable
-  (`payment-checkout/psp-client.ts`, `createOrder()`); Mercado Pago aún no
-  está validado en sandbox (fuera de esta historia), así que por ahora es un
-  stub documentado como `TODO(OBS-55)` — el resto de la función (monto,
-  idempotencia, elegibilidad, registro en `payments`) no depende de eso y
-  está probado —
+  (`payment-checkout/psp-client.ts`, `createOrder/commit/status`) y usa solo
+  credenciales de integración/producción en variables de entorno. La RPC
+  reserva un `buy_order` determinista antes de la red: una segunda solicitud
+  nunca inicia otra orden y los fallos inciertos quedan para reconciliación —
   `20261012110000_obs55_payment_checkout.sql`,
+  `20261018223326_obs55_webpay_checkout_claim.sql`,
   `supabase/functions/payment-checkout/`,
   `supabase/functions/tests/payment-checkout.test.ts`.
 - OBS-58 + OBS-59 + OBS-60 · Edge Function `payment-webhook`: valida la

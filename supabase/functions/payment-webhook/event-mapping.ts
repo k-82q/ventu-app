@@ -16,13 +16,16 @@ export type MappedEvent = {
 // Vocabulario genérico de notificación (ADR-002: sin asumir un PSP concreto).
 // Ajustar aquí cuando se integre el PSP real.
 const STATUS_MAP: Record<string, PaymentLedgerStatus> = {
+  INITIALIZED: "pending",
   PENDING: "pending",
   AUTHORIZED: "authorized_or_held",
   HELD: "authorized_or_held",
   PAID: "paid",
   CAPTURED: "paid",
+  PARTIALLY_NULLIFIED: "paid",
   FAILED: "failed",
   REJECTED: "failed",
+  NULLIFIED: "refunded",
   REFUNDED: "refunded",
   REVERSED: "refunded",
   DISPUTED: "disputed",

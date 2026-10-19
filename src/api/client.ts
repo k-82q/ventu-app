@@ -48,6 +48,10 @@ export {
 } from "./bookings-api";
 export { getSlots } from "./availability-api";
 
+// ── Checkout de pago (Edge Functions) ────────────────────────────
+export { startCheckout, commitCheckout } from "./payment";
+export type { StartCheckoutResult, CommitCheckoutResult, PspOrder } from "./payment";
+
 // ── Notificaciones (Supabase) ───────────────────────────────────
 export { getNotifications, getNotificationPrefs } from "./notifications-api";
 

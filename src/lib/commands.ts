@@ -22,6 +22,9 @@ export type Commands = {
     expectedStatus: BookingStatus;
     to: BookingStatus;
   };
+  "payment-checkout":
+    | { bookingId: string }
+    | { action: "commit" | "status"; paymentId: string; token: string };
 };
 
 export async function invokeCommand<K extends keyof Commands, T = unknown>(

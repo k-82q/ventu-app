@@ -23,7 +23,9 @@ import { CustodyAmountCard } from "@/components/CustodyAmountCard";
 import { SupportCaseButton } from "@/components/SupportCaseButton";
 import { StickyFooter } from "@/components/StickyFooter";
 import { SignConformitySheet } from "@/components/SignConformitySheet";
+import { PayActionFooter } from "@/components/PayActionFooter";
 import { useBooking, useConfirmCompletion } from "@/features/booking/queries";
+import { useCheckoutFlow } from "@/features/booking/use-checkout-flow";
 import {
   BOOKING_STATUS_LABEL,
   CONFIRMATION_STATUS_LABEL,
@@ -37,9 +39,11 @@ export default function ReservaDetalle() {
   const c = useTheme();
   const booking = useBooking(id);
   const confirm = useConfirmCompletion();
+  const checkout = useCheckoutFlow();
   const [sheet, setSheet] = React.useState(false);
   const b = booking.data;
   const canSign = b?.confirmationStatus === "pending";
+  const canPay = b?.paymentStatus === "not_started" && (b.status === "requested" || b.status === "accepted");
 
   const onSign = () => {
     if (!b || confirm.isPending) return;
@@ -63,6 +67,15 @@ export default function ReservaDetalle() {
             Al firmar confirmas que el trabajo quedó conforme. Esta acción libera el pago.
           </Text>
         </StickyFooter>
+      ) : null}
+
+      {b && canPay ? (
+        <PayActionFooter
+          amountClp={b.amountClp}
+          pending={checkout.pending}
+          error={checkout.error}
+          onPay={() => checkout.pay(b.id)}
+        />
       ) : null}
 
       {b ? (

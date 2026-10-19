@@ -5,6 +5,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-56 · Edge Function pública `webpay-return`: puente entre el retorno
+  server-to-server de Transbank (`POST token_ws`/`TBK_TOKEN` al
+  `return_url`) y el deep link de la app — un scheme no puede recibir ese
+  POST externo, así que esta función responde con un `302` al scheme
+  (`WEBPAY_APP_RETURN_URL`) que `WebBrowser.openAuthSessionAsync` sí
+  intercepta. Nunca confirma el pago, solo reenvía el token; el cliente
+  sigue llamando `payment-checkout` con `action: "commit"` para que el
+  backend valide. `WEBPAY_RETURN_URL` de `payment-checkout` debe apuntar a
+  esta función, no al deep link directo — ver
+  `supabase/functions/webpay-return/README.md`.
 - OBS-97 · Permisos remotos de reservas por lote con RPC actor-scoped y Edge
   Function `booking-permissions`; conserva la transición atómica OBS-30.
 - OBS-54 · El alcance revisado por ADR-002 (merchant of record + payout

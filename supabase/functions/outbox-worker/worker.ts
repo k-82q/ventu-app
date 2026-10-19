@@ -174,7 +174,9 @@ export async function processOutboxEvent(
     : await transports.sendPush({
       title: template.title,
       body: template.body,
-      data: { bookingId: event.payload.booking_id },
+      // OBS-42: el cliente navega con `data.deeplink` al tocar el push, no
+      // con `bookingId` solo — sin esto el tap no abría ninguna ruta.
+      data: { deeplink: template.deeplink, bookingId: event.payload.booking_id },
       tokens,
     });
   return finish(event, store, result);

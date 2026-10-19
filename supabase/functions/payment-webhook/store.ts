@@ -5,7 +5,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.1
 import type { PaymentLedgerStatus } from "./reducer.ts";
 
 export type PaymentRow = { id: string; status: PaymentLedgerStatus };
-export type EventRow = { id: string; paymentId: string | null; result: string | null };
+export type EventRow = { id: string; paymentId: string | null; result: string | null; payloadHash: string };
 export type PendingEvent = {
   externalEventId: string;
   payloadHash: string;
@@ -51,12 +51,12 @@ export async function findEventByExternalId(
 ): Promise<EventRow | null> {
   const { data, error } = await client
     .from("payment_events")
-    .select("id, payment_id, result")
+    .select("id, payment_id, result, payload_hash")
     .eq("external_event_id", externalEventId)
     .maybeSingle();
   if (error) throw error;
   if (!data) return null;
-  return { id: data.id, paymentId: data.payment_id, result: data.result };
+  return { id: data.id, paymentId: data.payment_id, result: data.result, payloadHash: data.payload_hash };
 }
 
 export async function insertPendingEvent(client: SupabaseClient, event: PendingEvent): Promise<string> {

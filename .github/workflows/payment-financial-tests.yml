@@ -1,0 +1,35 @@
+name: Payment financial tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/payment-checkout/**"
+      - "supabase/functions/payment-webhook/**"
+      - "supabase/functions/tests/payment-*.test.ts"
+      - "supabase/migrations/**"
+      - "supabase/tests/payment-*.sql"
+      - ".github/workflows/payment-financial-tests.yml"
+  push:
+    branches: [master]
+
+jobs:
+  payment-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: 2.9.6
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.120.0
+      - run: deno test --node-modules-dir=manual --allow-env --allow-net supabase/functions/tests/payment-webhook.test.ts supabase/functions/tests/payment-checkout.test.ts
+      - name: Start isolated Supabase database
+        run: supabase db start
+      - name: Run payment checkout pgTAP suite
+        run: supabase test db supabase/tests/payment-checkout.sql
+      - name: Run payment event pgTAP suite
+        run: supabase test db supabase/tests/payment-events.sql
+      - name: Stop isolated Supabase database
+        if: always()
+        run: supabase stop --no-backup

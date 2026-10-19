@@ -123,6 +123,7 @@ async function loadCommitContext(input: CommitInput): Promise<CommitContext> {
 async function recordCommitResult(input: CommitInput, result: PspResult): Promise<string> {
   const { data, error } = await adminClient().rpc("record_payment_checkout_result", {
     p_payment_id: input.paymentId, p_actor_id: input.actorId, p_token: input.token, p_result: result,
+    p_action: input.action,
   });
   if (error) throw error;
   return String(data);

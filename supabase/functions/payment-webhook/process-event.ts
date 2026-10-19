@@ -29,19 +29,41 @@ export type ProcessOutcome = { httpStatus: number; result: string; status?: Paym
 const TERMINAL_RESULTS = new Set(["applied", "duplicate", "ignored_stale"]);
 const MAX_CAS_ATTEMPTS = 5;
 
+function isUniqueViolation(error: unknown): boolean {
+  return Boolean(error && typeof error === "object" && "code" in error && error.code === "23505");
+}
+
 export async function processWebhookEvent(
   deps: ProcessDependencies,
   event: MappedEvent,
 ): Promise<ProcessOutcome> {
   const existing = await deps.findEventByExternalId(event.externalEventId);
+  if (existing && existing.payloadHash !== event.payloadHash) {
+    return { httpStatus: 409, result: "idempotency_conflict" };
+  }
   if (existing && TERMINAL_RESULTS.has(existing.result ?? "")) {
     return { httpStatus: 200, result: "duplicate" };
   }
 
   const payment = await deps.findPaymentByReference(event.pspReference);
-  const eventId = existing
-    ? existing.id
-    : await deps.insertPendingEvent({ ...event, paymentId: payment?.id ?? null });
+  let eventId = existing?.id;
+  if (!eventId) {
+    try {
+      eventId = await deps.insertPendingEvent({ ...event, paymentId: payment?.id ?? null });
+    } catch (error) {
+      if (!isUniqueViolation(error)) throw error;
+      // A concurrent insert is the expected reservation race; recover its row and continue.
+      const raced = await deps.findEventByExternalId(event.externalEventId);
+      if (!raced) throw error;
+      if (raced.payloadHash !== event.payloadHash) {
+        return { httpStatus: 409, result: "idempotency_conflict" };
+      }
+      if (TERMINAL_RESULTS.has(raced.result ?? "")) {
+        return { httpStatus: 200, result: "duplicate" };
+      }
+      eventId = raced.id;
+    }
+  }
 
   if (!payment) {
     await deps.finalizeEvent(eventId, { paymentId: null, result: "quarantined", processedAt: null });

@@ -5,6 +5,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-43 · Plantillas transaccionales es-CL con deep links `/reserva/{uuid}`
+  validados. El OTP de `service_confirmation.requested` queda únicamente en
+  la notificación in-app del cliente; email y push usan payloads genéricos sin
+  secreto. La migración aditiva añade redacción service-role idempotente al
+  vencer o invalidarse una confirmación, preservando auditoría, dedupe y estado;
+  el outbox worker la invoca antes de reclamar eventos.
 - OBS-96 · Alta con consentimiento legal versionado registrado server-side.
   Edge Function `auth-signup`: valida que cada `{slug, version}` aceptado
   siga siendo la publicación vigente de `legal_documents` (rechaza con

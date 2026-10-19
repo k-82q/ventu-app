@@ -33,8 +33,13 @@ const event: ClaimedOutboxEvent = {
 function store(events: ClaimedOutboxEvent[] = [event]) {
   const successes: unknown[] = [];
   const failures: unknown[] = [];
-  const value: OutboxStore & { successes: unknown[]; failures: unknown[] } = {
+  const redactions: number[] = [];
+  const value: OutboxStore & { successes: unknown[]; failures: unknown[]; redactions: number[] } = {
     claim: () => Promise.resolve(events),
+    redactExpiredConfirmations: () => {
+      redactions.push(1);
+      return Promise.resolve(0);
+    },
     ackSuccess: (input) => {
       successes.push(input);
       return Promise.resolve(true);
@@ -45,6 +50,7 @@ function store(events: ClaimedOutboxEvent[] = [event]) {
     },
     successes,
     failures,
+    redactions,
   };
   return value;
 }
@@ -98,6 +104,7 @@ Deno.test("claims without accepting a caller-supplied recipient and returns only
   );
 
   assertEquals(response.status, 200);
+  assertEquals(database.redactions.length, 1);
   assertEquals(await response.json(), {
     ok: true,
     claimed: 1,
@@ -126,8 +133,8 @@ Deno.test("in-app transport ACK carries rendered content for atomic persistence"
   assertEquals(database.successes[0], {
     eventId: event.id,
     leaseToken: event.lease_token,
-    title: "Reserva aceptada",
-    body: "Tu reserva fue aceptada.",
+    title: "Solicitud aceptada",
+    body: "Tu solicitud fue aceptada.",
     deeplink: "/reserva/83000000-0000-4000-8000-000000000003",
     kind: "booking",
   });

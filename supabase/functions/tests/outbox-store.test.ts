@@ -22,6 +22,21 @@ Deno.test("RPC store claims by worker lease only and maps claimed rows", async (
   });
 });
 
+Deno.test("RPC store exposes service-role expiry redaction", async () => {
+  const calls: unknown[] = [];
+  const rpc = (name: string, args: Record<string, unknown>) => {
+    calls.push({ name, args });
+    return Promise.resolve({ data: 2, error: null });
+  };
+  const database = createRpcOutboxStore({ rpc }, WORKER_ID, 10);
+
+  assertEquals(await database.redactExpiredConfirmations?.(), 2);
+  assertEquals(calls[0], {
+    name: "redact_expired_confirmation_notifications",
+    args: { p_confirmation_id: null },
+  });
+});
+
 Deno.test("RPC store ACK sends only controlled error code and token ids", async () => {
   const calls: unknown[] = [];
   const rpc = (name: string, args: Record<string, unknown>) => {

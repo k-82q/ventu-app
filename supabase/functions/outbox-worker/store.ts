@@ -26,6 +26,15 @@ export function createRpcOutboxStore(
   batchSize: number,
 ): OutboxStore {
   return {
+    async redactExpiredConfirmations() {
+      const data = await call(client, "redact_expired_confirmation_notifications", {
+        p_confirmation_id: null,
+      });
+      if (typeof data !== "number") {
+        throw new Error("OUTBOX_RPC_INVALID:redact_expired_confirmation_notifications");
+      }
+      return data;
+    },
     async claim() {
       const data = await call(client, "claim_outbox_events", {
         p_worker_id: workerId,

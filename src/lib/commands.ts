@@ -41,6 +41,7 @@ export type Commands = {
     fullName: string;
     acceptances: { slug: string; version: string }[];
   };
+  "booking-permissions": { bookingIds: string[] };
 };
 
 export async function invokeCommand<K extends keyof Commands, T = unknown>(

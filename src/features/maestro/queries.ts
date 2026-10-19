@@ -7,19 +7,36 @@ export const useMaestroVisits = () =>
 export const useJobRequests = () =>
   useQuery({ queryKey: ["job-requests"], queryFn: api.getJobRequests });
 
+/** Qué transiciones permite el backend ahora mismo para cada solicitud (OBS-97). */
+export const useBookingPermissions = (bookingIds: string[]) => {
+  const key = [...bookingIds].sort().join(",");
+  return useQuery({
+    queryKey: ["booking-permissions", key],
+    queryFn: () => api.getBookingPermissions(bookingIds),
+    enabled: bookingIds.length > 0,
+  });
+};
+
 export const useEarnings = () =>
   useQuery({ queryKey: ["earnings"], queryFn: api.getEarnings });
 
-/** Aceptar/rechazar solicitud. Sin reintentos: la decisión es del maestro. */
+/**
+ * Aceptar/rechazar solicitud. Sin reintentos: la decisión es del maestro.
+ * También invalida en error (p. ej. conflicto 409): la pantalla debe
+ * refrescar al estado real en vez de quedarse mostrando acciones vencidas.
+ */
 export const useRespondJobRequest = () => {
   const qc = useQueryClient();
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["job-requests"] });
+    qc.invalidateQueries({ queryKey: ["maestro-visits"] });
+    qc.invalidateQueries({ queryKey: ["booking-permissions"] });
+  };
   return useMutation({
     mutationFn: api.respondJobRequest,
     retry: false,
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["job-requests"] });
-      qc.invalidateQueries({ queryKey: ["maestro-visits"] });
-    },
+    onSuccess: refresh,
+    onError: refresh,
   });
 };
 

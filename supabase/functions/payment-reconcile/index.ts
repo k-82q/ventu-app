@@ -50,7 +50,7 @@ async function runReconciliation(store: ReconcileStore, checkPsp: Dependencies["
     let matched = 0;
     let divergences = 0;
     for (const payment of payments) {
-      const psp = await checkPsp(payment.pspToken);
+      const psp = await checkPsp(payment.webpayToken);
       const kind = classifyDivergence(payment, psp);
       if (!kind) {
         matched++;
@@ -61,7 +61,7 @@ async function runReconciliation(store: ReconcileStore, checkPsp: Dependencies["
         paymentId: payment.id,
         divergenceKind: kind,
         localStatus: payment.status,
-        localAmountClp: payment.amountClp,
+        localGrossAmountClp: payment.grossAmountClp,
         pspStatus: psp?.status ?? null,
         pspAmountClp: psp?.amountClp ?? null,
       });

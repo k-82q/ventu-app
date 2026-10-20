@@ -1,3 +1,6 @@
+// Espeja `payment_ledger_status` (OBS-50, 20261012000100) — el enum real de
+// `payments.status`. Distinto de `payment_status` (bookings.payment_status):
+// no confundir los dos, son enums separados a propósito.
 export type PaymentStatus =
   | "not_started"
   | "pending"
@@ -6,15 +9,18 @@ export type PaymentStatus =
   | "release_pending"
   | "released"
   | "failed"
-  | "cancelled"
-  | "refund_pending"
-  | "refunded";
+  | "refunded"
+  | "disputed";
 
 export type CandidatePayment = {
   id: string;
-  pspToken: string;
+  // El token real de Webpay vive en `payments.raw->>'token'` — `psp_reference`
+  // es nuestro buy_order, Webpay no lo acepta en `status()` (ver
+  // `record_payment_checkout_result`, 20261018235000, que lee `raw->>'token'`
+  // para el mismo propósito).
+  webpayToken: string;
   status: PaymentStatus;
-  amountClp: number;
+  grossAmountClp: number;
 };
 
 export type DivergenceKind = "status_mismatch" | "amount_mismatch" | "psp_not_found";
@@ -25,7 +31,7 @@ export type ReconciliationItem = {
   paymentId: string;
   divergenceKind: DivergenceKind;
   localStatus: PaymentStatus;
-  localAmountClp: number;
+  localGrossAmountClp: number;
   pspStatus: string | null;
   pspAmountClp: number | null;
 };

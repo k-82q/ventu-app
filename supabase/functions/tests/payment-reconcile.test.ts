@@ -6,10 +6,10 @@ import {
 } from "../payment-reconcile/index.ts";
 import type { CandidatePayment, ReconcileStore } from "../payment-reconcile/types.ts";
 
-const PAYMENT_MATCH = { id: "p1", pspToken: "tok-1", status: "paid" as const, amountClp: 10_000 };
-const PAYMENT_AMOUNT_MISMATCH = { id: "p2", pspToken: "tok-2", status: "paid" as const, amountClp: 10_000 };
-const PAYMENT_STATUS_MISMATCH = { id: "p3", pspToken: "tok-3", status: "pending" as const, amountClp: 5_000 };
-const PAYMENT_NOT_FOUND = { id: "p4", pspToken: "tok-4", status: "paid" as const, amountClp: 5_000 };
+const PAYMENT_MATCH = { id: "p1", webpayToken: "tok-1", status: "paid" as const, grossAmountClp: 10_000 };
+const PAYMENT_AMOUNT_MISMATCH = { id: "p2", webpayToken: "tok-2", status: "paid" as const, grossAmountClp: 10_000 };
+const PAYMENT_STATUS_MISMATCH = { id: "p3", webpayToken: "tok-3", status: "pending" as const, grossAmountClp: 5_000 };
+const PAYMENT_NOT_FOUND = { id: "p4", webpayToken: "tok-4", status: "paid" as const, grossAmountClp: 5_000 };
 
 function store(payments: CandidatePayment[]) {
   const items: unknown[] = [];
@@ -97,7 +97,7 @@ Deno.test("an amount mismatch is recorded and alerted even if status agrees", as
     paymentId: "p2",
     divergenceKind: "amount_mismatch",
     localStatus: "paid",
-    localAmountClp: 10_000,
+    localGrossAmountClp: 10_000,
     pspStatus: "AUTHORIZED",
     pspAmountClp: 9_000,
   }]);
@@ -118,7 +118,7 @@ Deno.test("a status mismatch is recorded: local pending but Webpay already autho
     paymentId: "p3",
     divergenceKind: "status_mismatch",
     localStatus: "pending",
-    localAmountClp: 5_000,
+    localGrossAmountClp: 5_000,
     pspStatus: "AUTHORIZED",
     pspAmountClp: 5_000,
   }]);
@@ -138,10 +138,27 @@ Deno.test("a payment Webpay never heard of is classified as psp_not_found", asyn
     paymentId: "p4",
     divergenceKind: "psp_not_found",
     localStatus: "paid",
-    localAmountClp: 5_000,
+    localGrossAmountClp: 5_000,
     pspStatus: null,
     pspAmountClp: null,
   });
+});
+
+Deno.test("CAPTURED and PARTIALLY_NULLIFIED count as captured, not just AUTHORIZED", async () => {
+  const captured = { id: "p5", webpayToken: "tok-5", status: "paid" as const, grossAmountClp: 7_000 };
+  const partiallyNullified = { id: "p6", webpayToken: "tok-6", status: "refunded" as const, grossAmountClp: 3_000 };
+  const database = store([captured, partiallyNullified]);
+  const handler = createPaymentReconcileHandler({
+    store: database,
+    checkPsp: checkPspFor({
+      "tok-5": { status: "CAPTURED", amountClp: 7_000 },
+      "tok-6": { status: "PARTIALLY_NULLIFIED", amountClp: 3_000 },
+    }),
+    workerToken: "worker-secret",
+  });
+  const res = await handler(request());
+
+  assertEquals((await res.json()).data, { reportId: "report-1", checked: 2, matched: 2, divergences: 0 });
 });
 
 Deno.test("no alert is enqueued when nothing diverges", async () => {

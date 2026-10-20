@@ -352,6 +352,26 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   de almacenamiento (P-16).
 
 ### Fixed
+- OBS-76 · `payment-reconcile` (recién mergeado) quedó escrito contra el
+  esquema viejo de `payments`: consultaba `psp_token`/`amount_clp`,
+  columnas que OBS-50 (20261012000100, Sprint 4) ya había reemplazado por
+  `psp_reference`/`gross_amount`, y comparaba el estado contra la cadena
+  `AUTHORIZED` como si fuera el único estado "autorizado" de Webpay. Peor
+  aún: `psp_reference` es nuestro buy_order, no el token real de Webpay —
+  ese vive en `payments.raw->>'token'` (confirmado contra
+  `record_payment_checkout_result`, 20261018235000, la única función de
+  este repo que ya valida una respuesta real de `status()`/`commit()`).
+  Con el esquema real, `payment-reconcile` habría fallado por columna
+  inexistente en cuanto se configurara `RECONCILE_WORKER_TOKEN` — no
+  causó incidente porque nunca llegó a correr contra la base real.
+  Corregido: lee `raw->>'token'` para el token, `gross_amount` para el
+  monto, y el vocabulario real de Webpay
+  (`AUTHORIZED`/`CAPTURED`/`PARTIALLY_NULLIFIED` → "capturado"). Nueva
+  migración (`20261019030000`) corrige también
+  `reconciliation_items.local_status`, que había quedado tipado con el
+  enum equivocado (`payment_status` de bookings en vez de
+  `payment_ledger_status` de payments) — la tabla nació vacía, sin datos
+  que migrar.
 - OBS-33/OBS-42 · El worker del outbox (`outbox-worker/worker.ts`) armaba el
   payload de push con `data: { bookingId: ... }` y nunca incluía `deeplink` —
   el tap de una notificación no tenía con qué navegar, aunque la plantilla ya

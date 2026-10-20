@@ -2,11 +2,12 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2.117.2";
 import type { CandidatePayment, ReconcileCounts, ReconcileStore, ReconciliationItem } from "./types.ts";
 
 function toCandidate(row: Record<string, unknown>): CandidatePayment {
+  const raw = (row.raw ?? {}) as Record<string, unknown>;
   return {
     id: row.id as string,
-    pspToken: row.psp_token as string,
+    webpayToken: raw.token as string,
     status: row.status as CandidatePayment["status"],
-    amountClp: Number(row.amount_clp),
+    grossAmountClp: Number(row.gross_amount),
   };
 }
 
@@ -27,8 +28,8 @@ export function createSupabaseReconcileStore(client: SupabaseClient): ReconcileS
     async listCandidatePayments(periodStart, periodEnd) {
       const { data, error } = await client
         .from("payments")
-        .select("id, psp_token, status, amount_clp")
-        .not("psp_token", "is", null)
+        .select("id, status, gross_amount, raw")
+        .not("raw->>token", "is", null)
         .gte("created_at", periodStart)
         .lt("created_at", periodEnd);
       if (error) throw new Error(`LIST_PAYMENTS_FAILED:${error.message}`);
@@ -41,7 +42,7 @@ export function createSupabaseReconcileStore(client: SupabaseClient): ReconcileS
         payment_id: item.paymentId,
         divergence_kind: item.divergenceKind,
         local_status: item.localStatus,
-        local_amount_clp: item.localAmountClp,
+        local_amount_clp: item.localGrossAmountClp,
         psp_status: item.pspStatus,
         psp_amount_clp: item.pspAmountClp,
       });

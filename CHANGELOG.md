@@ -367,7 +367,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   Corregido: lee `raw->>'token'` para el token, `gross_amount` para el
   monto, y el vocabulario real de Webpay
   (`AUTHORIZED`/`CAPTURED`/`PARTIALLY_NULLIFIED` → "capturado"). Nueva
-  migración (`20261019020000`) corrige también
+  migración (`20261019030000`) corrige también
   `reconciliation_items.local_status`, que había quedado tipado con el
   enum equivocado (`payment_status` de bookings en vez de
   `payment_ledger_status` de payments) — la tabla nació vacía, sin datos

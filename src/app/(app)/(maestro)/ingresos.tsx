@@ -9,11 +9,13 @@ import { Alert as VAlert, Card, SectionHeader, Skeleton, StatusBadge, Text } fro
 import { useTheme } from "@/theme/theme.native";
 import { space } from "@/theme/tokens";
 import { MaestroHeader } from "@/components/MaestroHeader";
-import { useEarnings } from "@/features/maestro/queries";
+import { ProviderOnboardingCard } from "@/components/ProviderOnboardingCard";
+import { useEarnings, useProviderOnboarding } from "@/features/maestro/queries";
 
 export default function Ingresos() {
   const c = useTheme();
   const earnings = useEarnings();
+  const onboarding = useProviderOnboarding();
   const e = earnings.data;
 
   return (
@@ -21,6 +23,8 @@ export default function Ingresos() {
       <MaestroHeader title="Ingresos" subtitle={e?.monthLabel} />
 
       <ScrollView contentContainerStyle={{ padding: space[4], gap: space[4] }}>
+        {onboarding.data ? <ProviderOnboardingCard onboarding={onboarding.data} /> : <Skeleton w="100%" h={120} />}
+
         {!e ? (
           <>
             <Skeleton w="100%" h={80} />

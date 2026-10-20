@@ -5,6 +5,22 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-85 (parcial) · Vista real de habilitación para cobrar y netos del
+  maestro — `getEarnings()` deja de ser stub. `src/api/maestro-earnings.ts`
+  lee `bookings`/`payments` del proveedor (RLS ya lo permitía) y usa
+  `provider_net` (OBS-50, ya restados `platform_fee`/`processor_fee`) para
+  "lo que efectivamente le corresponde" — nunca `gross_amount`.
+  `src/api/maestro-onboarding.ts` lee `provider_profiles.onboarding_status`/
+  `payout_ready` + si ya existe `provider_bank_accounts`. Nuevo
+  `ProviderOnboardingCard` (`src/components/`) en `ingresos.tsx`: muestra
+  el estado real y, si falta, enlaza a `datos-bancarios`. **Fuera de esta
+  historia a propósito:** el botón "Retirar fondos" no ejecuta nada —
+  mismo patrón que el stub de Webpay en `metodos-pago.tsx` — porque no
+  existe Edge Function de payout ni está resuelta la decisión del PSP para
+  retiros (subtarea "Apertura de flujo seguro" de OBS-85, queda para
+  cuando eso avance). Verificado en vivo contra Supabase real
+  (`proveedor1@ejemplo.test`): la tarjeta de habilitación y los montos
+  cargan sin error de consola.
 - OBS-76 · `payment-reconcile`: job diario que concilia los pagos locales
   contra Webpay y alerta divergencias, sin ajustar saldos. Nuevas tablas
   `reconciliation_reports`/`reconciliation_items` (RLS solo lectura para

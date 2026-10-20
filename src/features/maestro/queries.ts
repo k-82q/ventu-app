@@ -20,6 +20,9 @@ export const useBookingPermissions = (bookingIds: string[]) => {
 export const useEarnings = () =>
   useQuery({ queryKey: ["earnings"], queryFn: api.getEarnings });
 
+export const useProviderOnboarding = () =>
+  useQuery({ queryKey: ["provider-onboarding"], queryFn: api.getProviderOnboarding });
+
 /**
  * Aceptar/rechazar solicitud. Sin reintentos: la decisión es del maestro.
  * También invalida en error (p. ej. conflicto 409): la pantalla debe

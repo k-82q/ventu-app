@@ -72,10 +72,25 @@ resumen** — nunca al revés.
   Tablas nuevas `reconciliation_reports`/`reconciliation_items`. Cliente de
   Webpay movido a `supabase/functions/_shared/webpay-client.ts` (lo
   comparten `payment-checkout` y este job). Detalle en
-  `docs/backend/obs-76-payment-reconcile.md`. Sin desplegar ni programar
-  el cron todavía.
+  `docs/backend/obs-76-payment-reconcile.md`. Desplegado (función +
+  migración) pero **con un bug de esquema encontrado después del deploy**
+  — ver Pendiente.
+- OBS-85 (parcial): vista real de habilitación para cobrar y netos del
+  maestro (`src/api/maestro-earnings.ts`, `src/api/maestro-onboarding.ts`,
+  `ProviderOnboardingCard` en `ingresos.tsx`). `getEarnings()` deja de ser
+  stub. Queda fuera a propósito la apertura del flujo seguro del PSP
+  (retiro real) — no existe Edge Function de payout todavía.
 
 **Pendiente (bloqueadores primero):**
+- **OBS-76 desplegado con un bug real, fix sin mergear.**
+  `payment-reconcile` quedó escrito contra el esquema BASE de `payments`
+  (`psp_token`/`amount_clp`), que OBS-50 (Sprint 4) ya había reemplazado
+  por `psp_reference`/`gross_amount` — y el token real de Webpay vive en
+  `payments.raw->>'token'`, no en `psp_reference`. El fix está en PR
+  (`fix/obs-76-schema-drift`) — **mergear y redesplegar antes de
+  configurar `RECONCILE_WORKER_TOKEN`**, si no el job corre con datos
+  mal leídos. Mientras el secret no esté puesto, el job solo responde 503
+  y no toca la base, así que no hay riesgo activo todavía.
 - **OBS-42 sin probar en vivo — falta vincular el proyecto a EAS.**
   `app.json` no tiene `extra.eas.projectId`; sin eso
   `getExpoPushTokenAsync` no puede obtener un token real y el registro se
@@ -85,13 +100,6 @@ resumen** — nunca al revés.
   quien tenga esa cuenta. Además, desde el SDK 53 Expo Go **no recibe
   push remotos**: probar esto en serio requiere un development build
   (`eas build --profile development` o `expo run:android`/`run:ios`).
-- **OBS-76 sin desplegar**: falta `supabase secrets set
-  RECONCILE_WORKER_TOKEN=...`, `supabase functions deploy
-  payment-reconcile --no-verify-jwt` y programar el cron diario (ver doc) —
-  con confirmación explícita antes de desplegar, como el resto de esta
-  semana.
-- Ingresos del maestro: `getEarnings()` sigue en `src/api/client.ts` a la
-  espera de la integración PSP (ver comentario en el archivo).
 - Medios de pago: «Agregar tarjeta con Webpay» sigue con toast a propósito
   (R-01/R-02): requiere integración real con el SDK de Transbank/Webpay,
   no es un formulario simple.

@@ -1,9 +1,8 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import { verifyWebhookSignature } from "../payment-webhook/signature.ts";
 import { processWebhookEvent } from "../payment-webhook/process-event.ts";
-import type { ProcessDependencies } from "../payment-webhook/process-event.ts";
-import type { PaymentLedgerStatus } from "../payment-webhook/reducer.ts";
 import { createPaymentWebhookHandler } from "../payment-webhook/index.ts";
+import { event, fakeStore } from "./payment-webhook-fakes.ts";
 
 const SECRET = "test-secret";
 
@@ -81,44 +80,8 @@ Deno.test("the handler rejects an unsigned request before any processing", async
 });
 
 // ── OBS-59/60: dedupe y convergencia (fake store en memoria) ──────────────
-
-function fakeStore(initialStatus: PaymentLedgerStatus) {
-  const payment = { id: "pay-1", status: initialStatus };
-  const events = new Map<string, { id: string; paymentId: string | null; result: string | null; payloadHash: string }>();
-  const audit: { from: PaymentLedgerStatus; to: PaymentLedgerStatus }[] = [];
-  let seq = 0;
-
-  const deps: ProcessDependencies = {
-    findEventByExternalId: (id) => Promise.resolve(events.get(id) ?? null),
-    findPaymentByReference: () => Promise.resolve({ ...payment }),
-    findPaymentById: (id) => Promise.resolve(id === payment.id ? { ...payment } : null),
-    insertPendingEvent: (event) => {
-      const id = `evt-${++seq}`;
-      events.set(event.externalEventId, { id, paymentId: event.paymentId, result: null, payloadHash: event.payloadHash });
-      return Promise.resolve(id);
-    },
-    finalizeEvent: (id, params) => {
-      for (const [key, row] of events) {
-        if (row.id === id) events.set(key, { ...row, paymentId: params.paymentId, result: params.result });
-      }
-      return Promise.resolve();
-    },
-    applyStatusCas: (id, expected, next) => {
-      if (payment.id !== id || payment.status !== expected) return Promise.resolve(false);
-      payment.status = next;
-      return Promise.resolve(true);
-    },
-    insertAuditEvent: (_id, from, to) => {
-      audit.push({ from, to });
-      return Promise.resolve();
-    },
-  };
-  return { deps, payment, audit };
-}
-
-function event(id: string, reportedStatus: PaymentLedgerStatus) {
-  return { externalEventId: id, pspReference: "ref-1", reportedStatus, payloadHash: `hash-${id}` };
-}
+// `fakeStore`/`event` viven en ./payment-webhook-fakes.ts (compartidos con la
+// suite de caos de orden OBS-78).
 
 Deno.test("a duplicate event is acknowledged without repeating effects", async () => {
   const { deps, audit } = fakeStore("not_started");

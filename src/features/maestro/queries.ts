@@ -128,6 +128,9 @@ export const useSaveBankAccount = () => {
   return useMutation({
     mutationFn: api.saveBankAccount,
     retry: false,
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["bank-account"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["bank-account"] });
+      qc.invalidateQueries({ queryKey: ["provider-onboarding"] });
+    },
   });
 };

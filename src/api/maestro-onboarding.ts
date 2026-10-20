@@ -13,11 +13,7 @@ export async function getProviderOnboarding(): Promise<ProviderOnboarding> {
   if (!user) throw new Error("Sin sesión activa.");
 
   const [profile, bankAccount] = await Promise.all([
-    supabase
-      .from("provider_profiles")
-      .select("onboarding_status, payout_ready")
-      .eq("profile_id", user.id)
-      .single(),
+    supabase.rpc("get_my_provider_onboarding"),
     supabase
       .from("provider_bank_accounts")
       .select("provider_id")
@@ -25,11 +21,13 @@ export async function getProviderOnboarding(): Promise<ProviderOnboarding> {
       .maybeSingle(),
   ]);
   if (profile.error) throw new Error(`Onboarding: ${profile.error.message}`);
+  const onboarding = profile.data?.[0];
+  if (!onboarding) throw new Error("Onboarding: no encontramos tu perfil de proveedor.");
   if (bankAccount.error) throw new Error(`Onboarding: ${bankAccount.error.message}`);
 
   return {
-    status: profile.data.onboarding_status,
-    payoutReady: profile.data.payout_ready,
+    status: onboarding.onboarding_status,
+    payoutReady: onboarding.payout_ready,
     hasBankAccount: bankAccount.data !== null,
   };
 }

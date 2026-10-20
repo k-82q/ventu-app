@@ -5,6 +5,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-78 · Caos de pagos: eventos fuera de orden. Nueva suite
+  `supabase/functions/tests/payment-webhook-ordering.test.ts` que genera
+  TODAS las permutaciones de llegada de un set de eventos y asserta que el
+  estado del pago converge al mismo valor correcto sin importar el orden, que
+  ninguna transición degrada el rango del ciclo de vida, y que un evento
+  terminal (reembolso) gana sobre cualquier orden. Complementa los casos a mano
+  que ya cubrían la convergencia del webhook (`payment-webhook.test.ts`) y la
+  del commit a nivel DB (`supabase/tests/payment-checkout.sql`). Los fakes en
+  memoria del webhook se extrajeron a `payment-webhook-fakes.ts` para
+  compartirlos entre ambas suites sin duplicar. El nuevo archivo se agregó al
+  job de CI `payment-financial-tests`.
 - OBS-43 · Plantillas transaccionales es-CL con deep links `/reserva/{uuid}`
   validados. El OTP de `service_confirmation.requested` queda únicamente en
   la notificación in-app del cliente; email y push usan payloads genéricos sin

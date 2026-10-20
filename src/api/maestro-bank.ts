@@ -37,9 +37,8 @@ export async function getBankAccount(): Promise<BankAccount | null> {
 
 /**
  * Alta/edición de datos bancarios: un `upsert` sobre la clave primaria
- * `provider_id`, igual de simple que editarlos. Deja `payout_ready = true`
- * en `provider_profiles` para que el equipo de pagos sepa que ya puede
- * armar transferencias — no dispara ninguna transferencia por sí mismo.
+ * `provider_id`. Guardar la cuenta no habilita pagos: `payout_ready` solo
+ * puede cambiarlo el flujo confiable de onboarding/PSP del backend.
  */
 export async function saveBankAccount(input: BankAccount): Promise<void> {
   const { data: { user } } = await supabase.auth.getUser();
@@ -55,10 +54,4 @@ export async function saveBankAccount(input: BankAccount): Promise<void> {
     updated_at: new Date().toISOString(),
   });
   if (error) throw new Error(`Datos bancarios: ${error.message}`);
-
-  const { error: ppError } = await supabase
-    .from("provider_profiles")
-    .update({ payout_ready: true })
-    .eq("profile_id", user.id);
-  if (ppError) throw new Error(`Datos bancarios: ${ppError.message}`);
 }

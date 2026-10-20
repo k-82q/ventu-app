@@ -84,7 +84,7 @@ Deno.test("the handler rejects an unsigned request before any processing", async
 
 function fakeStore(initialStatus: PaymentLedgerStatus) {
   const payment = { id: "pay-1", status: initialStatus };
-  const events = new Map<string, { id: string; paymentId: string | null; result: string | null }>();
+  const events = new Map<string, { id: string; paymentId: string | null; result: string | null; payloadHash: string }>();
   const audit: { from: PaymentLedgerStatus; to: PaymentLedgerStatus }[] = [];
   let seq = 0;
 
@@ -94,7 +94,7 @@ function fakeStore(initialStatus: PaymentLedgerStatus) {
     findPaymentById: (id) => Promise.resolve(id === payment.id ? { ...payment } : null),
     insertPendingEvent: (event) => {
       const id = `evt-${++seq}`;
-      events.set(event.externalEventId, { id, paymentId: event.paymentId, result: null });
+      events.set(event.externalEventId, { id, paymentId: event.paymentId, result: null, payloadHash: event.payloadHash });
       return Promise.resolve(id);
     },
     finalizeEvent: (id, params) => {
@@ -127,6 +127,44 @@ Deno.test("a duplicate event is acknowledged without repeating effects", async (
 
   assertEquals(first.result, "applied");
   assertEquals(second.result, "duplicate");
+  assertEquals(audit.length, 1);
+});
+
+Deno.test("the same event identity with a different payload hash is rejected", async () => {
+  const { deps, audit } = fakeStore("not_started");
+  await processWebhookEvent(deps, event("evt-collision", "paid"));
+
+  const outcome = await processWebhookEvent(deps, {
+    ...event("evt-collision", "paid"),
+    payloadHash: "different-hash",
+  });
+
+  assertEquals(outcome, { httpStatus: 409, result: "idempotency_conflict" });
+  assertEquals(audit.length, 1);
+});
+
+Deno.test("a unique reservation race reuses the existing event row", async () => {
+  const { deps, audit } = fakeStore("not_started");
+  const insert = deps.insertPendingEvent;
+  deps.insertPendingEvent = async (pending) => {
+    const id = await insert(pending);
+    throw Object.assign(new Error("duplicate reservation"), { code: "23505" });
+  };
+
+  const outcome = await processWebhookEvent(deps, event("evt-race", "paid"));
+
+  assertEquals(outcome.result, "applied");
+  assertEquals(audit.length, 1);
+});
+
+Deno.test("ten concurrent deliveries produce one event and one audit effect", async () => {
+  const { deps, audit } = fakeStore("not_started");
+  const outcomes = await Promise.all(
+    Array.from({ length: 10 }, () => processWebhookEvent(deps, event("evt-burst", "paid"))),
+  );
+
+  assertEquals(outcomes.filter((item) => item.result === "applied").length, 1);
+  assertEquals(outcomes.every((item) => ["applied", "duplicate", "ignored_stale"].includes(item.result)), true);
   assertEquals(audit.length, 1);
 });
 

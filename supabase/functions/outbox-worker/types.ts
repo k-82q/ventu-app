@@ -93,6 +93,7 @@ export type AckFailureInput = {
 
 export type OutboxStore = {
   claim: () => Promise<ClaimedOutboxEvent[]>;
+  redactExpiredConfirmations?: () => Promise<number>;
   ackSuccess: (input: AckSuccessInput) => Promise<boolean>;
   ackFailure: (input: AckFailureInput) => Promise<boolean>;
 };

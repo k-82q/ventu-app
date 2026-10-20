@@ -5,6 +5,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-43 · Plantillas transaccionales es-CL con deep links `/reserva/{uuid}`
+  validados. El OTP de `service_confirmation.requested` queda únicamente en
+  la notificación in-app del cliente; email y push usan payloads genéricos sin
+  secreto. La migración aditiva añade redacción service-role idempotente al
+  vencer o invalidarse una confirmación, preservando auditoría, dedupe y estado;
+  el outbox worker la invoca antes de reclamar eventos. `isEmittableTemplate`
+  agrega `payment_reconciliation.divergence` (OBS-76) a su lista blanca — ese
+  template sí tiene productor real, a diferencia de `booking.reminder`/
+  `payment.*`/`support.*`, que quedan preparados pero sin emitirse todavía.
 - OBS-85 (parcial) · Vista real de habilitación para cobrar y netos del
   maestro — `getEarnings()` deja de ser stub. `src/api/maestro-earnings.ts`
   lee `bookings`/`payments` del proveedor (RLS ya lo permitía) y usa

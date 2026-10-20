@@ -1,4 +1,4 @@
-import { renderTemplate } from "./templates.ts";
+import { isEmittableTemplate, renderTemplate } from "./templates.ts";
 import type {
   ClaimedOutboxEvent,
   DeliveryResult,
@@ -137,7 +137,8 @@ export async function processOutboxEvent(
 ): Promise<WorkerOutcome> {
   let template;
   try {
-    template = renderTemplate(event.template_key, event.payload);
+    if (!isEmittableTemplate(event.template_key)) throw new Error("NO_PRODUCER");
+    template = renderTemplate(event.template_key, event.payload, event.channel);
   } catch (_error) {
     return fail(event, store, "INVALID_TEMPLATE", true);
   }
@@ -203,6 +204,11 @@ export function createOutboxHandler(deps: {
     }
     if (request.headers.get("Authorization") !== `Bearer ${deps.workerToken}`) {
       return response({ ok: false, error: "UNAUTHENTICATED" }, 401);
+    }
+    try {
+      await deps.store.redactExpiredConfirmations?.();
+    } catch (_error) {
+      return response({ ok: false, error: "REDACTION_FAILED" }, 500);
     }
     let events: ClaimedOutboxEvent[];
     try {

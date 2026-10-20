@@ -1,5 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import { checkExpoReceipts, sendExpoPush } from "../outbox-worker/expo.ts";
+import { processOutboxEvent } from "../outbox-worker/worker.ts";
 import {
   resendIdempotencyKey,
   sendResendEmail,
@@ -26,11 +27,98 @@ Deno.test("renders a minimal booking status template without private booking dat
     }),
     {
       kind: "booking",
-      title: "Reserva aceptada",
-      body: "Tu reserva fue aceptada.",
+      title: "Solicitud aceptada",
+      body: "Tu solicitud fue aceptada.",
       deeplink: "/reserva/83000000-0000-4000-8000-000000000003",
     },
   );
+});
+
+Deno.test("uses the es-CL copy for a new service request", () => {
+  assertEquals(
+    renderBookingTemplate("booking.status_changed", {
+      booking_id: "83000000-0000-4000-8000-000000000003",
+      to_status: "requested",
+    }),
+    {
+      kind: "booking",
+      title: "Nueva solicitud de servicio",
+      body: "Tienes una nueva solicitud de servicio.",
+      deeplink: "/reserva/83000000-0000-4000-8000-000000000003",
+    },
+  );
+});
+
+Deno.test("never sends OTP to email or push", async () => {
+  const event = {
+    id: EVENT_ID,
+    type: "service_confirmation.requested",
+    recipient_id: "83000000-0000-4000-8000-000000000003",
+    channel: "email" as const,
+    template_key: "service_confirmation.requested",
+    payload: {
+      booking_id: "83000000-0000-4000-8000-000000000003",
+      confirmation_id: "83000000-0000-4000-8000-000000000004",
+      expires_at: "2031-06-01T15:30:00.000Z",
+    },
+    attempts: 1,
+    lease_token: "83000000-0000-4000-8000-000000000005",
+    provider_message_id: null,
+    provider_response: null,
+    recipient_email: "client@example.test",
+    push_tokens: [],
+  };
+  let sent = "";
+  const store = {
+    claim: () => Promise.resolve([]),
+    ackSuccess: () => Promise.resolve(true),
+    ackFailure: () => Promise.resolve(true),
+  };
+  const outcome = await processOutboxEvent(event, store, {
+    sendEmail: (input) => {
+      sent = input.text;
+      return Promise.resolve({ kind: "delivered" as const });
+    },
+    sendPush: () => Promise.resolve({ kind: "failed" as const, code: "unused" }),
+    checkPushReceipts: () => Promise.resolve({ kind: "delivered" as const }),
+  });
+  assertEquals(outcome, "delivered");
+  assertEquals(sent.includes("918273"), false);
+});
+
+Deno.test("does not emit proposed templates without a producer", async () => {
+  let failure = "";
+  const outcome = await processOutboxEvent({
+    id: EVENT_ID,
+    type: "payment.notification",
+    recipient_id: "83000000-0000-4000-8000-000000000003",
+    channel: "in_app",
+    template_key: "payment.confirmed",
+    payload: {
+      booking_id: "83000000-0000-4000-8000-000000000003",
+      payment_id: "83000000-0000-4000-8000-000000000004",
+      status: "confirmed",
+    },
+    attempts: 1,
+    lease_token: "83000000-0000-4000-8000-000000000005",
+    provider_message_id: null,
+    provider_response: null,
+    recipient_email: null,
+    push_tokens: [],
+  }, {
+    claim: () => Promise.resolve([]),
+    ackSuccess: () => Promise.resolve(true),
+    ackFailure: (input) => {
+      failure = input.errorCode;
+      return Promise.resolve(true);
+    },
+  }, {
+    sendEmail: () => Promise.reject(new Error("must not send")),
+    sendPush: () => Promise.reject(new Error("must not send")),
+    checkPushReceipts: () => Promise.reject(new Error("must not check")),
+  });
+  assertEquals(outcome, "failed");
+  assertEquals(failure, "INVALID_TEMPLATE");
 });
 
 Deno.test("uses the same Resend idempotency key for every retry", async () => {
@@ -42,8 +130,8 @@ Deno.test("uses the same Resend idempotency key for every retry", async () => {
   const input = {
     eventId: EVENT_ID,
     to: "person@example.test",
-    subject: "Reserva aceptada",
-    text: "Tu reserva fue aceptada.",
+    subject: "Solicitud aceptada",
+    text: "Tu solicitud fue aceptada.",
   };
 
   await sendResendEmail(input, {
@@ -117,8 +205,8 @@ Deno.test("fails permanently when Resend is not configured", async () => {
 Deno.test("records Expo ticket acceptance without claiming physical delivery", async () => {
   const result = await sendExpoPush(
     {
-      title: "Reserva aceptada",
-      body: "Tu reserva fue aceptada.",
+      title: "Solicitud aceptada",
+      body: "Tu solicitud fue aceptada.",
       data: { bookingId: "83000000-0000-4000-8000-000000000003" },
       tokens: [{ id: TOKEN_ID, expoToken: "ExponentPushToken[valid]" }],
     },

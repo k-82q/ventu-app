@@ -13,7 +13,7 @@ const event = (id: string): ClaimedOutboxEvent => ({
   channel: "email",
   template_key: "booking.status_changed",
   payload: {
-    booking_id: "booking-1",
+    booking_id: "83000000-0000-4000-8000-000000000003",
     from_status: "pending",
     to_status: "accepted",
   },

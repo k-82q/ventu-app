@@ -98,8 +98,8 @@ Deno.test("push data carries the rendered deeplink, not just the raw booking id"
   );
 
   assertEquals(calls[0], {
-    title: "Reserva aceptada",
-    body: "Tu reserva fue aceptada.",
+    title: "Solicitud aceptada",
+    body: "Tu solicitud fue aceptada.",
     data: {
       deeplink: "/reserva/83000000-0000-4000-8000-000000000003",
       bookingId: "83000000-0000-4000-8000-000000000003",

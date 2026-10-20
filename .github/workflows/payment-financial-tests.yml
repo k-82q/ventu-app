@@ -23,6 +23,7 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 2.120.0
+      - run: npm ci
       - run: deno test --node-modules-dir=manual --allow-env --allow-net supabase/functions/tests/payment-webhook.test.ts supabase/functions/tests/payment-checkout.test.ts
       - name: Start isolated Supabase database
         run: supabase db start

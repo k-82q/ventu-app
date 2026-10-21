@@ -153,11 +153,11 @@ Deno.test("endpoint command resolves consumed staging through idempotency", asyn
       if (name === "get_case_evidence_staging") {
         return Promise.resolve(calls.length === 1
           ? { data: [{ path: "staging/path", mime: "image/png" }], error: null }
-          : { data: null, error: { message: "STAGING_INVALID" } });
+          : { data: null, error: new Error("STAGING_INVALID") });
       }
-      if (params.p_idempotency_key === "same-key" && params.p_description === "changed") return Promise.resolve({ data: null, error: { message: "CASE_IDEMPOTENCY_MISMATCH" } });
+      if (params.p_idempotency_key === "same-key" && params.p_description === "changed") return Promise.resolve({ data: null, error: new Error("CASE_IDEMPOTENCY_MISMATCH") });
       if (params.p_idempotency_key === "same-key") return Promise.resolve({ data: raw, error: null });
-      return Promise.resolve({ data: null, error: { message: "STAGING_INVALID" } });
+      return Promise.resolve({ data: null, error: new Error("STAGING_INVALID") });
     },
     download: () => Promise.resolve({ data: new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])]), error: null }),
     createSignedUploadUrl: (_path: string, options: { upsert: boolean }) => {
@@ -183,13 +183,13 @@ Deno.test("a timeout retry returns the committed case without creating a second 
       if (name === "get_case_evidence_staging") {
         return Promise.resolve(stagingAvailable
           ? { data: [{ path: "staging/path", mime: "image/png" }], error: null }
-          : { data: null, error: { message: "STAGING_INVALID" } });
+          : { data: null, error: new Error("STAGING_INVALID") });
       }
       if (firstRpc) {
         firstRpc = false;
         stagingAvailable = false;
         committed += 1;
-        return Promise.resolve({ data: null, error: { message: "network timeout" } });
+        return Promise.resolve({ data: null, error: new Error("network timeout") });
       }
       return Promise.resolve({ data: { case_id: CASE_ID, status: "open", payout_hold: true }, error: null });
     },
@@ -201,6 +201,28 @@ Deno.test("a timeout retry returns the committed case without creating a second 
   await assertRejects(() => runSupportCaseCommand(input, fakeClient), Error, "network timeout");
   assertEquals(await runSupportCaseCommand(input, fakeClient), { action: "create", caseId: CASE_ID, status: "open", payoutHold: true });
   assertEquals(committed, 1);
+});
+
+Deno.test("does not sign a URL when an idempotent staging request is expired", async () => {
+  let signed = false;
+  const fakeClient = {
+    rpc: () => Promise.resolve({ data: null, error: new Error("STAGING_EXPIRED") }),
+    download: () => Promise.resolve({ data: null, error: null }),
+    createSignedUploadUrl: () => {
+      signed = true;
+      return Promise.resolve({ data: { signedUrl: "must-not-exist" }, error: null });
+    },
+    createSignedUrl: () => Promise.resolve({ data: { signedUrl: "read" }, error: null }),
+  };
+  await assertRejects(() => runSupportCaseCommand({
+    action: "request_staging",
+    actorId: ACTOR_ID,
+    bookingId: BOOKING_ID,
+    mime: "image/png",
+    size: 100,
+    idempotencyKey: "expired-key",
+  }, fakeClient), Error, "STAGING_EXPIRED");
+  assertEquals(signed, false);
 });
 
 Deno.test("checks evidence magic bytes instead of trusting the declared MIME", () => {

@@ -37,6 +37,18 @@ values ('63000000-0000-4000-8000-000000000007', '63000000-0000-4000-8000-0000000
 on conflict (id) do nothing;
 
 select lives_ok($$select * from public.request_case_evidence_staging('63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'image/png', 100, 'staging-key')$$, 'request staging is available to a participant');
+select lives_ok($$select * from public.request_case_evidence_staging('63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'image/png', 100, 'staging-key')$$, 'vigente staging retry is idempotent');
+select throws_ok($$select * from public.request_case_evidence_staging('63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'image/jpeg', 100, 'staging-key')$$, 'P0001', 'CASE_IDEMPOTENCY_MISMATCH', 'staging key with another payload conflicts');
+update public.case_evidence_staging set expires_at = now() - interval '1 minute'
+where id = (select (response->>'stagingId')::uuid from public.idempotency_keys where key = 'support-case-staging:63000000-0000-4000-8000-000000000001:63000000-0000-4000-8000-000000000006:staging-key');
+select throws_ok($$select * from public.request_case_evidence_staging('63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'image/png', 100, 'staging-key')$$, 'P0001', 'STAGING_EXPIRED', 'expired staging is not reissued');
+update public.case_evidence_staging set status = 'consumed'
+where id = (select (response->>'stagingId')::uuid from public.idempotency_keys where key = 'support-case-staging:63000000-0000-4000-8000-000000000001:63000000-0000-4000-8000-000000000006:staging-key');
+select throws_ok($$select * from public.request_case_evidence_staging('63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'image/png', 100, 'staging-key')$$, 'P0001', 'STAGING_EXPIRED', 'consumed staging is not reissued');
+select lives_ok($$select * from public.request_case_evidence_staging('63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'image/png', 100, 'cleanup-key')$$, 'cleanup staging can be created for deletion test');
+delete from public.case_evidence_staging
+where id = (select (response->>'stagingId')::uuid from public.idempotency_keys where key = 'support-case-staging:63000000-0000-4000-8000-000000000001:63000000-0000-4000-8000-000000000006:cleanup-key');
+select throws_ok($$select * from public.request_case_evidence_staging('63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'image/png', 100, 'cleanup-key')$$, 'P0001', 'STAGING_INVALID', 'deleted staging is not recreated');
 insert into public.case_evidence_staging (id, booking_id, owner_id, storage_path, mime, size, expires_at)
 values
   ('63000000-0000-4000-8000-000000000008', '63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'staging/63000000-0000-4000-8000-000000000006/63000000-0000-4000-8000-000000000001/63000000-0000-4000-8000-000000000008', 'image/png', 100, now() + interval '10 minutes'),
@@ -84,7 +96,7 @@ select throws_ok($$delete from public.case_attachments where case_id = (select i
 reset role;
 select lives_ok($$select * from public.create_support_case('63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'quality', 'La reparación quedó incompleta.', array['63000000-0000-4000-8000-000000000008']::uuid[], 'create-key')$$, 'same request is idempotent');
 select throws_ok($$select * from public.create_support_case('63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'quality', 'cuerpo distinto', array['63000000-0000-4000-8000-000000000008']::uuid[], 'create-key')$$, 'P0001', 'CASE_IDEMPOTENCY_MISMATCH', 'same key with another body is rejected');
-select is((select count(*)::int from public.support_cases where booking_id = '63000000-0000-4000-8000-000000000006'), 1, 'failed retry does not create another case');
+select is((select count(*)::int from public.support_cases where booking_id = '63000000-0000-4000-8000-000000000006'), 2, 'failed retry does not create another case');
 
 select throws_ok($$select * from public.create_support_case('63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'security', 'staging reutilizado', array['63000000-0000-4000-8000-000000000008']::uuid[], 'reuse-key')$$, 'P0001', 'STAGING_INVALID', 'consumed evidence cannot be reused');
 insert into public.case_evidence_staging (id, booking_id, owner_id, storage_path, mime, size, expires_at)

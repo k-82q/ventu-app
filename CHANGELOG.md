@@ -5,6 +5,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-63 · Productor `support-case-command` para abrir casos de soporte con
+  staging privado de evidencias, creación atómica, `payout_hold`, adjuntos,
+  auditoría/outbox, autorización, idempotencia, rollback y concurrencia.
 - OBS-78 · Caos de pagos: eventos fuera de orden. Nueva suite
   `supabase/functions/tests/payment-webhook-ordering.test.ts` que genera
   TODAS las permutaciones de llegada de un set de eventos y asserta que el

@@ -1,7 +1,9 @@
-import { assert, assertEquals } from "jsr:@std/assert@1";
+import { assert, assertEquals, assertRejects } from "jsr:@std/assert@1";
 import {
   createSupportCaseHandler,
   hasValidEvidenceMagic,
+  mapRpcResult,
+  runSupportCaseCommand,
   type SupportCaseCommandInput,
   type SupportCaseCommandResult,
 } from "../support-case-command/index.ts";
@@ -108,7 +110,7 @@ Deno.test("forwards staging and signed URL actions without accepting arbitrary p
   const handler = createSupportCaseHandler({
     ...deps((input) => {
       received.push(input);
-      return Promise.resolve({ action: input.action, stagingId: "73000000-0000-4000-8000-000000000001", path: "" });
+      return Promise.resolve({ action: input.action, stagingId: "73000000-0000-4000-8000-000000000001" });
     }),
   });
 
@@ -118,6 +120,84 @@ Deno.test("forwards staging and signed URL actions without accepting arbitrary p
   assertEquals(signed.status, 200);
   assertEquals(received.map(({ action }) => action), ["request_staging", "signed_evidence_url"]);
   assertEquals("path" in received[0], false);
+});
+
+Deno.test("normalizes real PostgreSQL rows without exposing private storage paths", () => {
+  assertEquals(mapRpcResult("create", {
+    case_id: CASE_ID,
+    status: "open",
+    payout_hold: true,
+  }), result);
+  const read = mapRpcResult("read_case", {
+    case_id: CASE_ID,
+    booking_id: BOOKING_ID,
+    category: "quality",
+    description: "x",
+    status: "open",
+    payout_hold: true,
+    created_at: "2032-01-01T00:00:00Z",
+    messages: [{ message_id: "m1", author_id: ACTOR_ID, body: "x", created_at: "2032-01-01T00:00:00Z" }],
+    attachments: [{ attachment_id: "a1", message_id: "m1", mime: "image/png", size: 10, created_at: "2032-01-01T00:00:00Z" }],
+    events: [{ event_id: "e1", actor_id: ACTOR_ID, type: "support_case_opened", payload: {}, created_at: "2032-01-01T00:00:00Z" }],
+  });
+  assertEquals(read.case?.messages[0].messageId, "m1");
+  assertEquals("path" in read, false);
+});
+
+Deno.test("endpoint command resolves consumed staging through idempotency", async () => {
+  const calls: string[] = [];
+  const raw = { case_id: CASE_ID, status: "open", payout_hold: true };
+  const fakeClient = {
+    rpc: (name: string, params: Record<string, unknown>) => {
+      calls.push(`${name}:${params.p_idempotency_key ?? ""}`);
+      if (name === "get_case_evidence_staging") {
+        return Promise.resolve(calls.length === 1
+          ? { data: [{ path: "staging/path", mime: "image/png" }], error: null }
+          : { data: null, error: { message: "STAGING_INVALID" } });
+      }
+      if (params.p_idempotency_key === "same-key" && params.p_description === "changed") return Promise.resolve({ data: null, error: { message: "CASE_IDEMPOTENCY_MISMATCH" } });
+      if (params.p_idempotency_key === "same-key") return Promise.resolve({ data: raw, error: null });
+      return Promise.resolve({ data: null, error: { message: "STAGING_INVALID" } });
+    },
+    download: () => Promise.resolve({ data: new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])]), error: null }),
+    createSignedUploadUrl: () => Promise.resolve({ data: { signedUrl: "upload" }, error: null }),
+    createSignedUrl: () => Promise.resolve({ data: { signedUrl: "read" }, error: null }),
+  };
+  const input = { action: "create" as const, actorId: ACTOR_ID, bookingId: BOOKING_ID, category: "quality", description: "x", stagingIds: [CASE_ID], idempotencyKey: "same-key" };
+  assertEquals(await runSupportCaseCommand(input, fakeClient), { action: "create", caseId: CASE_ID, status: "open", payoutHold: true });
+  assertEquals(await runSupportCaseCommand(input, fakeClient), { action: "create", caseId: CASE_ID, status: "open", payoutHold: true });
+  await assertRejects(() => runSupportCaseCommand({ ...input, description: "changed" }, fakeClient), Error, "CASE_IDEMPOTENCY_MISMATCH");
+  await assertRejects(() => runSupportCaseCommand({ ...input, idempotencyKey: "different-key" }, fakeClient), Error, "STAGING_INVALID");
+  assertEquals(calls.filter((call) => call.startsWith("create_support_case")).length, 4);
+});
+
+Deno.test("a timeout retry returns the committed case without creating a second one", async () => {
+  let stagingAvailable = true;
+  let committed = 0;
+  let firstRpc = true;
+  const fakeClient = {
+    rpc: (name: string) => {
+      if (name === "get_case_evidence_staging") {
+        return Promise.resolve(stagingAvailable
+          ? { data: [{ path: "staging/path", mime: "image/png" }], error: null }
+          : { data: null, error: { message: "STAGING_INVALID" } });
+      }
+      if (firstRpc) {
+        firstRpc = false;
+        stagingAvailable = false;
+        committed += 1;
+        return Promise.resolve({ data: null, error: { message: "network timeout" } });
+      }
+      return Promise.resolve({ data: { case_id: CASE_ID, status: "open", payout_hold: true }, error: null });
+    },
+    download: () => Promise.resolve({ data: new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])]), error: null }),
+    createSignedUploadUrl: () => Promise.resolve({ data: { signedUrl: "upload" }, error: null }),
+    createSignedUrl: () => Promise.resolve({ data: { signedUrl: "read" }, error: null }),
+  };
+  const input = { action: "create" as const, actorId: ACTOR_ID, bookingId: BOOKING_ID, category: "quality", description: "x", stagingIds: [CASE_ID], idempotencyKey: "timeout-key" };
+  await assertRejects(() => runSupportCaseCommand(input, fakeClient), Error, "network timeout");
+  assertEquals(await runSupportCaseCommand(input, fakeClient), { action: "create", caseId: CASE_ID, status: "open", payoutHold: true });
+  assertEquals(committed, 1);
 });
 
 Deno.test("checks evidence magic bytes instead of trusting the declared MIME", () => {

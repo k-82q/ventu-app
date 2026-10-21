@@ -5,15 +5,17 @@ insert into auth.users (id, aud, role, email, encrypted_password, email_confirme
 values
   ('63000000-0000-4000-8000-000000000001', 'authenticated', 'authenticated', 'obs63-client@example.test', '', now()),
   ('63000000-0000-4000-8000-000000000002', 'authenticated', 'authenticated', 'obs63-provider@example.test', '', now()),
-  ('63000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'obs63-outsider@example.test', '', now())
+  ('63000000-0000-4000-8000-000000000003', 'authenticated', 'authenticated', 'obs63-outsider@example.test', '', now()),
+  ('63000000-0000-4000-8000-000000000004', 'authenticated', 'authenticated', 'obs63-support@example.test', '', now())
 on conflict (id) do nothing;
 
-insert into public.profiles (id, full_name, is_provider)
+insert into public.profiles (id, full_name, is_provider, is_admin)
 values
-  ('63000000-0000-4000-8000-000000000001', 'OBS63 Client', false),
-  ('63000000-0000-4000-8000-000000000002', 'OBS63 Provider', true),
-  ('63000000-0000-4000-8000-000000000003', 'OBS63 Outsider', false)
-on conflict (id) do nothing;
+  ('63000000-0000-4000-8000-000000000001', 'OBS63 Client', false, false),
+  ('63000000-0000-4000-8000-000000000002', 'OBS63 Provider', true, false),
+  ('63000000-0000-4000-8000-000000000003', 'OBS63 Outsider', false, false),
+  ('63000000-0000-4000-8000-000000000004', 'OBS63 Support', false, true)
+on conflict (id) do update set is_provider = excluded.is_provider, is_admin = excluded.is_admin;
 insert into public.provider_profiles (profile_id, timezone)
 values ('63000000-0000-4000-8000-000000000002', 'America/Santiago')
 on conflict (profile_id) do update set timezone = excluded.timezone;
@@ -64,8 +66,11 @@ select is((select payout_hold from public.support_cases where booking_id = '6300
 select is((select status from public.case_evidence_staging where id = '63000000-0000-4000-8000-000000000008'), 'consumed', 'staging is consumed atomically');
 select is((select count(*)::int from public.case_attachments where case_id = (select id from public.support_cases where booking_id = '63000000-0000-4000-8000-000000000006')), 1, 'attachment is associated with the case');
 select is((select count(*)::int from public.booking_events where booking_id = '63000000-0000-4000-8000-000000000006' and type = 'support_case_opened'), 1, 'audit event is recorded');
-select is((select count(*)::int from public.outbox_events where type = 'support_case.notification'), 1, 'outbox event is recorded');
+select is((select count(*)::int from public.outbox_events where type = 'support_case.notification' and template_key = 'support.case_created' and payload->>'status' = 'case_created'), 1, 'support outbox event is worker-compatible');
 select is((select count(*)::int from public.read_support_case((select id from public.support_cases where booking_id = '63000000-0000-4000-8000-000000000006'), '63000000-0000-4000-8000-000000000001')), 1, 'participant can read the case');
+select is((select jsonb_array_length(messages) from public.read_support_case((select id from public.support_cases where booking_id = '63000000-0000-4000-8000-000000000006'), '63000000-0000-4000-8000-000000000001')), 1, 'participant receives ordered messages');
+select is((select jsonb_array_length(attachments) from public.read_support_case((select id from public.support_cases where booking_id = '63000000-0000-4000-8000-000000000006'), '63000000-0000-4000-8000-000000000001')), 1, 'participant receives attachment identifiers');
+select is((select count(*)::int from public.read_support_case((select id from public.support_cases where booking_id = '63000000-0000-4000-8000-000000000006'), '63000000-0000-4000-8000-000000000004')), 1, 'admin can read the case');
 select throws_ok($$select * from public.read_support_case((select id from public.support_cases where booking_id = '63000000-0000-4000-8000-000000000006'), '63000000-0000-4000-8000-000000000003')$$, 'P0001', 'CASE_FORBIDDEN', 'outsider cannot read the case');
 set role authenticated;
 select throws_ok($$update public.support_cases set description = 'bypass' where booking_id = '63000000-0000-4000-8000-000000000006'$$, '42501', null, 'participant cannot update a case directly');
@@ -78,8 +83,10 @@ select is((select count(*)::int from public.support_cases where booking_id = '63
 select throws_ok($$select * from public.create_support_case('63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'security', 'staging reutilizado', array['63000000-0000-4000-8000-000000000008']::uuid[], 'reuse-key')$$, 'P0001', 'STAGING_INVALID', 'consumed evidence cannot be reused');
 insert into public.case_evidence_staging (id, booking_id, owner_id, storage_path, mime, size, expires_at)
 values ('63000000-0000-4000-8000-00000000000a', '63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'staging/expired-63063', 'image/png', 100, now() - interval '1 minute');
-select is((select count(*)::int from public.cleanup_case_evidence_staging() where path = 'staging/expired-63063'), 1, 'cleanup returns and removes only expired unassociated staging');
-select is((select count(*)::int from public.case_evidence_staging where id = '63000000-0000-4000-8000-00000000000a'), 0, 'expired staging metadata is removed');
+select is((select count(*)::int from public.cleanup_case_evidence_staging() where path = 'staging/expired-63063'), 1, 'cleanup claims only expired unassociated staging');
+select is((select count(*)::int from public.case_evidence_staging where id = '63000000-0000-4000-8000-00000000000a'), 1, 'cleanup keeps metadata until Storage deletion succeeds');
+select is((select count(*)::int from public.finalize_case_evidence_cleanup(array['staging/expired-63063'])), 1, 'cleanup finalizes after Storage deletion');
+select is((select count(*)::int from public.case_evidence_staging where id = '63000000-0000-4000-8000-00000000000a'), 0, 'finalized cleanup removes expired metadata');
 
 insert into public.case_evidence_staging (id, booking_id, owner_id, storage_path, mime, size, expires_at)
 values ('63000000-0000-4000-8000-00000000000b', '63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'staging/race-63063', 'image/png', 100, now() + interval '10 minutes');
@@ -90,8 +97,25 @@ select dblink_connect('obs63_race_a', 'host=db dbname=postgres user=postgres pas
 select dblink_connect('obs63_race_b', 'host=db dbname=postgres user=postgres password=postgres');
 select dblink_send_query('obs63_race_a', $$select * from public.create_support_case('63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'security', 'race A', array['63000000-0000-4000-8000-00000000000b']::uuid[], 'race-a')$$);
 select dblink_send_query('obs63_race_b', $$select * from public.create_support_case('63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'security', 'race B', array['63000000-0000-4000-8000-00000000000b']::uuid[], 'race-b')$$);
-select lives_ok($$do $do$ begin begin perform 1 from dblink_get_result('obs63_race_a') as t(case_id uuid, status text, payout_hold boolean); exception when others then null; end; end $do$ $$, 'first concurrent association completes or loses the race safely');
-select lives_ok($$do $do$ begin begin perform 1 from dblink_get_result('obs63_race_b') as t(case_id uuid, status text, payout_hold boolean); exception when others then null; end; end $do$ $$, 'second concurrent association completes or loses the race safely');
+create temp table obs63_race_results (succeeded boolean, error_text text);
+do $do$
+begin
+  begin
+    perform 1 from dblink_get_result('obs63_race_a') as t(case_id uuid, status text, payout_hold boolean);
+    insert into obs63_race_results values (true, null);
+  exception when others then
+    insert into obs63_race_results values (false, sqlerrm);
+  end;
+  begin
+    perform 1 from dblink_get_result('obs63_race_b') as t(case_id uuid, status text, payout_hold boolean);
+    insert into obs63_race_results values (true, null);
+  exception when others then
+    insert into obs63_race_results values (false, sqlerrm);
+  end;
+end
+$do$;
+select is((select count(*)::int from obs63_race_results where succeeded), 1, 'exactly one concurrent association succeeds');
+select is((select count(*)::int from obs63_race_results where not succeeded and error_text like '%STAGING_INVALID%'), 1, 'the losing concurrent association reports STAGING_INVALID');
 select dblink_disconnect('obs63_race_a');
 select dblink_disconnect('obs63_race_b');
 select is((select count(*)::int from public.case_attachments where storage_path = 'staging/race-63063'), 1, 'concurrent association consumes evidence once');
@@ -110,7 +134,7 @@ delete from public.services where id = '63000000-0000-4000-8000-000000000005';
 delete from public.categories where id = '63000000-0000-4000-8000-000000000004';
 delete from public.availability where provider_id = '63000000-0000-4000-8000-000000000002';
 delete from public.provider_profiles where profile_id = '63000000-0000-4000-8000-000000000002';
-delete from public.profiles where id in ('63000000-0000-4000-8000-000000000001', '63000000-0000-4000-8000-000000000002', '63000000-0000-4000-8000-000000000003');
-delete from auth.users where id in ('63000000-0000-4000-8000-000000000001', '63000000-0000-4000-8000-000000000002', '63000000-0000-4000-8000-000000000003');
+delete from public.profiles where id in ('63000000-0000-4000-8000-000000000001', '63000000-0000-4000-8000-000000000002', '63000000-0000-4000-8000-000000000003', '63000000-0000-4000-8000-000000000004');
+delete from auth.users where id in ('63000000-0000-4000-8000-000000000001', '63000000-0000-4000-8000-000000000002', '63000000-0000-4000-8000-000000000003', '63000000-0000-4000-8000-000000000004');
 
 select * from finish();

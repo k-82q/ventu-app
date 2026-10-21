@@ -21,10 +21,21 @@ export type SupportCaseCommandResult = {
   status?: string;
   payoutHold?: boolean;
   stagingId?: string;
-  path?: string;
   expiresAt?: string;
   signedUploadUrl?: string;
-  url?: string;
+  signedUrl?: string;
+  case?: {
+    caseId: string;
+    bookingId: string;
+    category: string;
+    description: string;
+    status: string;
+    payoutHold: boolean;
+    createdAt: string;
+    messages: Array<Record<string, unknown>>;
+    attachments: Array<Record<string, unknown>>;
+    events: Array<Record<string, unknown>>;
+  };
 };
 
 type Dependencies = {
@@ -105,6 +116,8 @@ function mapRpcError(error: unknown): { status: number; code: string; message: s
   if (message.includes("CASE_FORBIDDEN")) return { status: 403, code: "FORBIDDEN", message: "No tienes permiso para este caso." };
   if (message.includes("BOOKING_FORBIDDEN")) return { status: 403, code: "FORBIDDEN", message: "No tienes permiso para esta reserva." };
   if (message.includes("CASE_NOT_FOUND")) return { status: 404, code: "NOT_FOUND", message: "Caso no encontrado." };
+  if (message.includes("BOOKING_NOT_FOUND")) return { status: 404, code: "NOT_FOUND", message: "Reserva no encontrada." };
+  if (message.includes("INVALID_INPUT")) return { status: 400, code: "INVALID_INPUT", message: "Payload inválido." };
   if (message.includes("CASE_IDEMPOTENCY_MISMATCH")) return { status: 409, code: "IDEMPOTENCY_MISMATCH", message: "La clave ya fue usada con otra solicitud." };
   if (message.includes("STAGING_EXPIRED")) return { status: 409, code: "STAGING_EXPIRED", message: "La evidencia temporal expiró." };
   if (message.includes("STAGING_INVALID")) return { status: 409, code: "STAGING_INVALID", message: "La evidencia temporal no es válida." };
@@ -115,17 +128,90 @@ function adminClient() {
   return createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
 }
 
-async function command(input: SupportCaseCommandInput): Promise<SupportCaseCommandResult> {
+type RpcClient = {
+  rpc: (name: string, params: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>;
+  download: (path: string) => Promise<{ data: Blob | null; error: unknown }>;
+  createSignedUploadUrl: (path: string) => Promise<{ data: { signedUrl: string } | null; error: unknown }>;
+  createSignedUrl: (path: string, expiresIn: number) => Promise<{ data: { signedUrl: string } | null; error: unknown }>;
+};
+
+function defaultRpcClient(): RpcClient {
+  const client = adminClient();
+  const storage = client.storage.from("case-attachments");
+  return {
+    rpc: async (name, params) => await client.rpc(name, params),
+    download: async (path) => await storage.download(path),
+    createSignedUploadUrl: async (path) => await storage.createSignedUploadUrl(path),
+    createSignedUrl: async (path, expiresIn) => await storage.createSignedUrl(path, expiresIn),
+  };
+}
+
+function rawRow(data: unknown): Record<string, unknown> {
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row || typeof row !== "object") throw new Error("CASE_COMMAND_FAILED");
+  return row as Record<string, unknown>;
+}
+
+function mapNestedRows(value: unknown, keys: Record<string, string>): Array<Record<string, unknown>> {
+  if (!Array.isArray(value)) return [];
+  return value.map((item) => {
+    if (!item || typeof item !== "object") return {};
+    const source = item as Record<string, unknown>;
+    return Object.fromEntries(Object.entries(source).map(([key, entry]) => [keys[key] ?? key, entry]));
+  });
+}
+
+export function mapRpcResult(action: SupportCaseAction, data: unknown): SupportCaseCommandResult {
+  const row = rawRow(data);
+  if (action === "request_staging") {
+    return {
+      action,
+      stagingId: String(row.staging_id),
+      expiresAt: String(row.expires_at),
+      signedUploadUrl: String(row.signed_upload_url ?? ""),
+    };
+  }
+  if (action === "create") {
+    return {
+      action,
+      caseId: String(row.case_id),
+      status: String(row.status),
+      payoutHold: Boolean(row.payout_hold),
+    };
+  }
+  if (action === "signed_evidence_url") return { action, signedUrl: String(row.signed_url ?? "") };
+  return {
+    action,
+    caseId: String(row.case_id),
+    case: {
+      caseId: String(row.case_id),
+      bookingId: String(row.booking_id),
+      category: String(row.category),
+      description: String(row.description),
+      status: String(row.status),
+      payoutHold: Boolean(row.payout_hold),
+      createdAt: String(row.created_at),
+      messages: mapNestedRows(row.messages, { message_id: "messageId", author_id: "authorId", created_at: "createdAt" }),
+      attachments: mapNestedRows(row.attachments, { attachment_id: "attachmentId", message_id: "messageId", created_at: "createdAt" }),
+      events: mapNestedRows(row.events, { event_id: "eventId", actor_id: "actorId", created_at: "createdAt" }),
+    },
+  };
+}
+
+export async function runSupportCaseCommand(input: SupportCaseCommandInput, client = defaultRpcClient()): Promise<SupportCaseCommandResult> {
   if (input.action === "create") {
-    const { data: staged, error: stagingError } = await adminClient().rpc("get_case_evidence_staging", {
+    const { data: staged, error: stagingError } = await client.rpc("get_case_evidence_staging", {
       p_booking_id: input.bookingId,
       p_actor_id: input.actorId,
       p_staging_ids: input.stagingIds,
     });
-    if (stagingError) throw stagingError;
-    for (const evidence of staged ?? []) {
-      const { data: file, error: downloadError } = await adminClient().storage.from("case-attachments").download(evidence.path);
-      if (downloadError || !hasValidEvidenceMagic(new Uint8Array(await file.arrayBuffer()), evidence.mime)) throw new Error("STAGING_INVALID");
+    if (!stagingError) {
+      for (const evidence of (staged as Array<{ path: string; mime: string }> | null) ?? []) {
+        const { data: file, error: downloadError } = await client.download(evidence.path);
+        if (downloadError || !file || !hasValidEvidenceMagic(new Uint8Array(await file.arrayBuffer()), evidence.mime)) throw new Error("STAGING_INVALID");
+      }
+    } else if (!rpcMessage(stagingError).includes("STAGING_INVALID")) {
+      throw stagingError;
     }
   }
   const rpc = input.action === "request_staging" ? "request_case_evidence_staging" : input.action === "create" ? "create_support_case" : input.action === "read_case" ? "read_support_case" : "create_support_case_signed_url";
@@ -136,21 +222,25 @@ async function command(input: SupportCaseCommandInput): Promise<SupportCaseComma
       : input.action === "read_case"
         ? { p_case_id: input.caseId, p_actor_id: input.actorId }
         : { p_case_id: input.caseId, p_attachment_id: input.attachmentId, p_actor_id: input.actorId };
-  const { data, error } = await adminClient().rpc(rpc, params);
+  const { data, error } = await client.rpc(rpc, params);
   if (error) throw error;
-  const row = Array.isArray(data) ? data[0] : data;
-  if (!row) throw new Error("CASE_COMMAND_FAILED");
   if (input.action === "request_staging") {
-    const { data: upload, error: uploadError } = await adminClient().storage.from("case-attachments").createSignedUploadUrl(row.path);
-    if (uploadError) throw uploadError;
-    return { action: input.action, ...row, signedUploadUrl: upload.signedUrl } as SupportCaseCommandResult;
+    const row = rawRow(data);
+    const { data: upload, error: uploadError } = await client.createSignedUploadUrl(String(row.path));
+    if (uploadError || !upload) throw uploadError ?? new Error("CASE_COMMAND_FAILED");
+    return mapRpcResult(input.action, { ...row, signed_upload_url: upload.signedUrl });
   }
   if (input.action === "signed_evidence_url") {
-    const { data: signed, error: signedError } = await adminClient().storage.from("case-attachments").createSignedUrl(row.path, 300);
-    if (signedError) throw signedError;
-    return { action: input.action, url: signed.signedUrl };
+    const row = rawRow(data);
+    const { data: signed, error: signedError } = await client.createSignedUrl(String(row.path), 300);
+    if (signedError || !signed) throw signedError ?? new Error("CASE_COMMAND_FAILED");
+    return mapRpcResult(input.action, { signed_url: signed.signedUrl });
   }
-  return { action: input.action, ...row } as SupportCaseCommandResult;
+  return mapRpcResult(input.action, data);
+}
+
+async function command(input: SupportCaseCommandInput): Promise<SupportCaseCommandResult> {
+  return runSupportCaseCommand(input);
 }
 
 export function createSupportCaseHandler(dependencies: Dependencies = {}) {

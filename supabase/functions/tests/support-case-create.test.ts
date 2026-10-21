@@ -160,7 +160,10 @@ Deno.test("endpoint command resolves consumed staging through idempotency", asyn
       return Promise.resolve({ data: null, error: { message: "STAGING_INVALID" } });
     },
     download: () => Promise.resolve({ data: new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])]), error: null }),
-    createSignedUploadUrl: () => Promise.resolve({ data: { signedUrl: "upload" }, error: null }),
+    createSignedUploadUrl: (_path: string, options: { upsert: boolean }) => {
+      assertEquals(options, { upsert: false });
+      return Promise.resolve({ data: { signedUrl: "upload" }, error: null });
+    },
     createSignedUrl: () => Promise.resolve({ data: { signedUrl: "read" }, error: null }),
   };
   const input = { action: "create" as const, actorId: ACTOR_ID, bookingId: BOOKING_ID, category: "quality", description: "x", stagingIds: [CASE_ID], idempotencyKey: "same-key" };

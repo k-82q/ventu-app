@@ -71,7 +71,13 @@ select is((select count(*)::int from public.read_support_case((select id from pu
 select is((select jsonb_array_length(messages) from public.read_support_case((select id from public.support_cases where booking_id = '63000000-0000-4000-8000-000000000006'), '63000000-0000-4000-8000-000000000001')), 1, 'participant receives ordered messages');
 select is((select jsonb_array_length(attachments) from public.read_support_case((select id from public.support_cases where booking_id = '63000000-0000-4000-8000-000000000006'), '63000000-0000-4000-8000-000000000001')), 1, 'participant receives attachment identifiers');
 select is((select count(*)::int from public.read_support_case((select id from public.support_cases where booking_id = '63000000-0000-4000-8000-000000000006'), '63000000-0000-4000-8000-000000000004')), 1, 'admin can read the case');
+select is((select count(*)::int from public.create_support_case_signed_url((select id from public.support_cases where booking_id = '63000000-0000-4000-8000-000000000006'), (select id from public.case_attachments where case_id = (select id from public.support_cases where booking_id = '63000000-0000-4000-8000-000000000006')), '63000000-0000-4000-8000-000000000001')), 1, 'participant can sign an associated attachment');
+select is((select count(*)::int from public.create_support_case_signed_url((select id from public.support_cases where booking_id = '63000000-0000-4000-8000-000000000006'), (select id from public.case_attachments where case_id = (select id from public.support_cases where booking_id = '63000000-0000-4000-8000-000000000006')), '63000000-0000-4000-8000-000000000004')), 1, 'support admin can sign an associated attachment');
+select throws_ok($$select * from public.create_support_case_signed_url((select id from public.support_cases where booking_id = '63000000-0000-4000-8000-000000000006'), (select id from public.case_attachments where case_id = (select id from public.support_cases where booking_id = '63000000-0000-4000-8000-000000000006')), '63000000-0000-4000-8000-000000000003')$$, 'P0001', 'CASE_FORBIDDEN', 'outsider cannot sign an attachment');
 select throws_ok($$select * from public.read_support_case((select id from public.support_cases where booking_id = '63000000-0000-4000-8000-000000000006'), '63000000-0000-4000-8000-000000000003')$$, 'P0001', 'CASE_FORBIDDEN', 'outsider cannot read the case');
+select * from public.create_support_case('63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'cancellation', 'Segundo caso independiente.', '{}', 'second-case-key');
+select is((select jsonb_array_length(events) from public.read_support_case((select id from public.support_cases where description = 'La reparación quedó incompleta.'), '63000000-0000-4000-8000-000000000001')), 1, 'first case timeline excludes another case event');
+select is((select jsonb_array_length(events) from public.read_support_case((select id from public.support_cases where description = 'Segundo caso independiente.'), '63000000-0000-4000-8000-000000000001')), 1, 'second case timeline contains only its own event');
 set role authenticated;
 select throws_ok($$update public.support_cases set description = 'bypass' where booking_id = '63000000-0000-4000-8000-000000000006'$$, '42501', null, 'participant cannot update a case directly');
 select throws_ok($$delete from public.case_attachments where case_id = (select id from public.support_cases where booking_id = '63000000-0000-4000-8000-000000000006')$$, '42501', null, 'participant cannot delete an attachment directly');
@@ -83,10 +89,17 @@ select is((select count(*)::int from public.support_cases where booking_id = '63
 select throws_ok($$select * from public.create_support_case('63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'security', 'staging reutilizado', array['63000000-0000-4000-8000-000000000008']::uuid[], 'reuse-key')$$, 'P0001', 'STAGING_INVALID', 'consumed evidence cannot be reused');
 insert into public.case_evidence_staging (id, booking_id, owner_id, storage_path, mime, size, expires_at)
 values ('63000000-0000-4000-8000-00000000000a', '63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'staging/expired-63063', 'image/png', 100, now() - interval '1 minute');
-select is((select count(*)::int from public.cleanup_case_evidence_staging() where path = 'staging/expired-63063'), 1, 'cleanup claims only expired unassociated staging');
+select is((select count(*)::int from public.cleanup_case_evidence_staging() where path = 'staging/expired-63063'), 0, 'cleanup waits for signed upload URL safety window');
 select is((select count(*)::int from public.case_evidence_staging where id = '63000000-0000-4000-8000-00000000000a'), 1, 'cleanup keeps metadata until Storage deletion succeeds');
+update public.case_evidence_staging set expires_at = now() - interval '2 hours 1 minute' where id = '63000000-0000-4000-8000-00000000000a';
+select is((select count(*)::int from public.cleanup_case_evidence_staging() where path = 'staging/expired-63063'), 1, 'cleanup claims staging after the signed upload URL safety window');
 select is((select count(*)::int from public.finalize_case_evidence_cleanup(array['staging/expired-63063'])), 1, 'cleanup finalizes after Storage deletion');
 select is((select count(*)::int from public.case_evidence_staging where id = '63000000-0000-4000-8000-00000000000a'), 0, 'finalized cleanup removes expired metadata');
+insert into public.case_evidence_staging (id, booking_id, owner_id, storage_path, mime, size, expires_at)
+values ('63000000-0000-4000-8000-00000000000c', '63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'staging/already-associated', 'image/png', 100, now() - interval '2 hours 1 minute');
+insert into public.case_attachments (case_id, storage_path, mime, size)
+select id, 'staging/already-associated', 'image/png', 100 from public.support_cases where description = 'La reparación quedó incompleta.';
+select is((select count(*)::int from public.cleanup_case_evidence_staging() where path = 'staging/already-associated'), 0, 'cleanup never claims an associated evidence path');
 
 insert into public.case_evidence_staging (id, booking_id, owner_id, storage_path, mime, size, expires_at)
 values ('63000000-0000-4000-8000-00000000000b', '63000000-0000-4000-8000-000000000006', '63000000-0000-4000-8000-000000000001', 'staging/race-63063', 'image/png', 100, now() + interval '10 minutes');

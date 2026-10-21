@@ -131,7 +131,7 @@ function adminClient() {
 type RpcClient = {
   rpc: (name: string, params: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>;
   download: (path: string) => Promise<{ data: Blob | null; error: unknown }>;
-  createSignedUploadUrl: (path: string) => Promise<{ data: { signedUrl: string } | null; error: unknown }>;
+  createSignedUploadUrl: (path: string, options: { upsert: boolean }) => Promise<{ data: { signedUrl: string } | null; error: unknown }>;
   createSignedUrl: (path: string, expiresIn: number) => Promise<{ data: { signedUrl: string } | null; error: unknown }>;
 };
 
@@ -141,7 +141,7 @@ function defaultRpcClient(): RpcClient {
   return {
     rpc: async (name, params) => await client.rpc(name, params),
     download: async (path) => await storage.download(path),
-    createSignedUploadUrl: async (path) => await storage.createSignedUploadUrl(path),
+    createSignedUploadUrl: async (path, options) => await storage.createSignedUploadUrl(path, options),
     createSignedUrl: async (path, expiresIn) => await storage.createSignedUrl(path, expiresIn),
   };
 }
@@ -226,7 +226,7 @@ export async function runSupportCaseCommand(input: SupportCaseCommandInput, clie
   if (error) throw error;
   if (input.action === "request_staging") {
     const row = rawRow(data);
-    const { data: upload, error: uploadError } = await client.createSignedUploadUrl(String(row.path));
+    const { data: upload, error: uploadError } = await client.createSignedUploadUrl(String(row.path), { upsert: false });
     if (uploadError || !upload) throw uploadError ?? new Error("CASE_COMMAND_FAILED");
     return mapRpcResult(input.action, { ...row, signed_upload_url: upload.signedUrl });
   }

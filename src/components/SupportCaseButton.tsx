@@ -10,12 +10,12 @@ import { Text } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
 import { layout, radius, space } from "@/theme/tokens";
 
-export function SupportCaseButton() {
+export function SupportCaseButton({ bookingId }: { bookingId: string }) {
   const c = useTheme();
   const router = useRouter();
   return (
     <Pressable
-      onPress={() => router.push("/soporte")}
+      onPress={() => router.push({ pathname: "/soporte", params: { bookingId } })}
       accessibilityRole="button"
       style={({ pressed }) => ({
         minHeight: layout.touchMin,

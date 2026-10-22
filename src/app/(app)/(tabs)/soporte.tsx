@@ -5,43 +5,36 @@
 
 import React from "react";
 import { ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Card, Text } from "@/theme/components.native";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { Button, Card, Text } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
 import { space } from "@/theme/tokens";
+import { ScreenHeader } from "@/components/ScreenHeader";
+import { SupportCaseSheet } from "@/components/SupportCaseSheet";
 
 export default function Soporte() {
+  const { bookingId } = useLocalSearchParams<{ bookingId?: string }>();
+  const router = useRouter();
   const c = useTheme();
-  const insets = useSafeAreaInsets();
+  const [sheet, setSheet] = React.useState(Boolean(bookingId));
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
-      <View
-        style={{
-          paddingTop: Math.max(insets.top, space[4]) + space[1],
-          paddingHorizontal: space[4],
-          paddingBottom: space[3],
-          backgroundColor: c.card,
-          borderBottomWidth: 1,
-          borderBottomColor: c.border,
-        }}
-      >
-        <Text variant="headline" accessibilityRole="header">Soporte</Text>
-      </View>
+      <ScreenHeader title="Soporte" />
 
       <ScrollView contentContainerStyle={{ padding: space[4], gap: space[3] }}>
         <Card style={{ gap: space[1] }}>
-          <Text variant="title">No tienes casos abiertos</Text>
+          <Text variant="title">Seguimiento de casos</Text>
           <Text variant="bodySm" tone="muted">
-            Si algo sale mal con una visita, abre un caso desde el detalle de la
-            reserva: el pago queda congelado hasta resolverlo.
+            Después de abrir un caso puedes revisar aquí su estado y actualizaciones desde el detalle.
           </Text>
+          {!bookingId ? <Button variant="outline" onPress={() => router.push("/reservas")}>Ver reservas</Button> : null}
         </Card>
         <Text variant="caption" tone="muted">
-          Ante una emergencia real llama al 131, 132 o 133. Ventu no reemplaza
-          a los servicios de emergencia.
+          Las evidencias son privadas y solo las pueden consultar los participantes autorizados.
         </Text>
       </ScrollView>
+      {bookingId ? <SupportCaseSheet visible={sheet} bookingId={bookingId} onClose={() => setSheet(false)} onCreated={(caseId) => router.replace({ pathname: "/caso/[id]", params: { id: caseId } })} /> : null}
     </View>
   );
 }

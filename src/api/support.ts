@@ -1,10 +1,8 @@
-import { CommandError, invokeCommand } from "@/lib/commands";
+import { invokeCommand } from "@/lib/commands";
 import { supabase } from "@/lib/supabase";
 import {
   createEvidenceAttempt,
-  evidenceError,
-  fileKey,
-  markEvidenceUploaded,
+  runEvidenceAttempt,
   signedUploadParts,
   type EvidenceAttempt,
   type EvidenceFile,
@@ -64,44 +62,10 @@ export async function createSupportCase(input: {
   attempt?: EvidenceAttempt;
 }): Promise<string> {
   const attempt = input.attempt ?? createEvidenceAttempt(crypto.randomUUID());
-  if (attempt.inFlight) return attempt.inFlight;
-  if (attempt.stagingExpired) return Promise.reject(new Error("La evidencia temporal expiró. Selecciona los archivos nuevamente."));
-  const run = (async () => {
-    const stagingIds: string[] = [];
-    for (const [index, file] of input.files.entries()) {
-      const invalid = evidenceError(file);
-      if (invalid) throw new Error(invalid);
-      const key = fileKey(file);
-      if (attempt.fileKeys[index] && attempt.fileKeys[index] !== key) throw new Error("El contenido de la incidencia cambió. Intenta nuevamente.");
-      attempt.fileKeys[index] = key;
-      if (!attempt.uploaded[index]) {
-        const staged = await command({ action: "request_staging", bookingId: input.bookingId, mime: file.type, size: file.size }, `${attempt.idempotencyKey}:staging:${index}`);
-        if (!staged.stagingId || !staged.signedUploadUrl) throw new Error("No pudimos preparar el archivo.");
-        await uploadEvidence(staged.signedUploadUrl, file);
-        markEvidenceUploaded(attempt, index, key, staged.stagingId);
-      }
-      const stagingId = attempt.stagingIds[index];
-      if (!stagingId) throw new Error("No pudimos preparar el archivo.");
-      stagingIds.push(stagingId);
-    }
-    try {
-      const result = await command({
-        action: "create",
-        bookingId: input.bookingId,
-        category: input.category,
-        description: input.description,
-        stagingIds,
-      }, attempt.idempotencyKey);
-      if (!result.caseId) throw new Error("No pudimos crear la incidencia.");
-      return result.caseId;
-    } catch (error) {
-      if (error instanceof CommandError && error.code === "STAGING_EXPIRED") attempt.stagingExpired = true;
-      throw error;
-    }
-  })();
-  const tracked = run.finally(() => { if (attempt.inFlight === tracked) attempt.inFlight = undefined; });
-  attempt.inFlight = tracked;
-  return tracked;
+  return runEvidenceAttempt({ bookingId: input.bookingId, category: input.category, description: input.description, files: input.files, attempt }, {
+    command: async (body, idempotencyKey) => command(body as Parameters<typeof command>[0], idempotencyKey),
+    upload: uploadEvidence,
+  });
 }
 
 export async function getSupportCase(caseId: string): Promise<SupportCase> {

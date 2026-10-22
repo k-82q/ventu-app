@@ -6,7 +6,7 @@ import { Alert as VAlert, BottomSheet, Button, Field, Input, Text } from "@/them
 import { space } from "@/theme/tokens";
 import { Chip } from "./Chip";
 import { useCreateSupportCase } from "@/features/support/queries";
-import { evidenceError, type EvidenceFile } from "@/features/support/evidence";
+import { createEvidenceAttempt, evidenceError, type EvidenceAttempt, type EvidenceFile } from "@/features/support/evidence";
 import type { CaseCategory } from "@/api/client";
 
 const CATEGORIES: { value: CaseCategory; label: string }[] = [
@@ -19,12 +19,17 @@ const CATEGORIES: { value: CaseCategory; label: string }[] = [
 
 export function SupportCaseSheet({ visible, bookingId, onClose, onCreated }: { visible: boolean; bookingId: string; onClose: () => void; onCreated: (caseId: string) => void }) {
   const create = useCreateSupportCase();
+  const attempt = React.useRef<EvidenceAttempt | undefined>(undefined);
   const [category, setCategory] = React.useState<CaseCategory>("quality");
   const [description, setDescription] = React.useState("");
   const [files, setFiles] = React.useState<EvidenceFile[]>([]);
   const [pickerError, setPickerError] = React.useState<string>();
   const [touched, setTouched] = React.useState(false);
   const ready = description.trim().length > 0 && description.trim().length <= 2000;
+
+  const resetAttempt = () => {
+    if (!create.isPending) attempt.current = undefined;
+  };
 
   const addFiles = (next: EvidenceFile[]) => {
     const invalid = next.map(evidenceError).find(Boolean);
@@ -33,13 +38,16 @@ export function SupportCaseSheet({ visible, bookingId, onClose, onCreated }: { v
       return;
     }
     setPickerError(undefined);
+    resetAttempt();
     setFiles((current) => [...current, ...next]);
   };
 
   const submit = () => {
     setTouched(true);
     if (!ready || create.isPending) return;
-    create.mutate({ bookingId, category, description: description.trim(), files }, { onSuccess: onCreated });
+    const currentAttempt = attempt.current ?? createEvidenceAttempt(crypto.randomUUID());
+    attempt.current = currentAttempt;
+    create.mutate({ bookingId, category, description: description.trim(), files, attempt: currentAttempt }, { onSuccess: onCreated });
   };
 
   return (
@@ -47,18 +55,18 @@ export function SupportCaseSheet({ visible, bookingId, onClose, onCreated }: { v
       <View style={{ gap: space[3] }}>
         <Field label="Motivo">
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space[2] }}>
-            {CATEGORIES.map((item) => <Chip key={item.value} label={item.label} active={category === item.value} onPress={() => setCategory(item.value)} />)}
+            {CATEGORIES.map((item) => <Chip key={item.value} label={item.label} active={category === item.value} onPress={() => { if (create.isPending) return; resetAttempt(); setCategory(item.value); }} />)}
           </ScrollView>
         </Field>
         <Field label="Descripción" error={touched && !ready ? "Describe el problema en hasta 2000 caracteres." : undefined}>
-          <Input value={description} onChangeText={setDescription} multiline numberOfLines={4} maxLength={2000} placeholder="Cuéntanos qué ocurrió" accessibilityLabel="Descripción del caso" />
+          <Input value={description} onChangeText={(value) => { resetAttempt(); setDescription(value); }} multiline numberOfLines={4} maxLength={2000} placeholder="Cuéntanos qué ocurrió" accessibilityLabel="Descripción del caso" editable={!create.isPending} />
         </Field>
         <View style={{ flexDirection: "row", gap: space[2] }}>
-          <Button variant="secondary" onPress={() => void pickLibrary(addFiles)}>Galería</Button>
-          <Button variant="secondary" onPress={() => void pickCamera(addFiles)}>Cámara</Button>
-          <Button variant="secondary" onPress={() => void pickDocuments(addFiles)}>Archivo</Button>
+          <Button variant="secondary" disabled={create.isPending} onPress={() => void pickLibrary(addFiles)}>Galería</Button>
+          <Button variant="secondary" disabled={create.isPending} onPress={() => void pickCamera(addFiles)}>Cámara</Button>
+          <Button variant="secondary" disabled={create.isPending} onPress={() => void pickDocuments(addFiles)}>Archivo</Button>
         </View>
-        {files.map((file, index) => <View key={`${file.name}-${index}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}><Text variant="bodySm" numberOfLines={1} style={{ flex: 1 }}>{file.name}</Text><Button variant="ghost" size="sm" onPress={() => setFiles((current) => current.filter((_, item) => item !== index))}>Quitar</Button></View>)}
+        {files.map((file, index) => <View key={`${file.name}-${index}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}><Text variant="bodySm" numberOfLines={1} style={{ flex: 1 }}>{file.name}</Text><Button variant="ghost" size="sm" disabled={create.isPending} onPress={() => { resetAttempt(); setFiles((current) => current.filter((_, item) => item !== index)); }}>Quitar</Button></View>)}
         {pickerError ? <VAlert tone="destructive" title="Archivo no válido">{pickerError}</VAlert> : null}
         {create.isError ? <VAlert tone="destructive" title="No pudimos abrir el caso">Revisa tu conexión, los archivos seleccionados y vuelve a intentarlo.</VAlert> : null}
         <Button variant="primary" size="lg" loading={create.isPending} disabled={!ready} onPress={submit}>{create.isPending ? "Enviando…" : "Abrir caso"}</Button>

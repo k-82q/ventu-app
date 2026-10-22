@@ -24,6 +24,25 @@ export type EvidenceAttempt = {
   stagingExpired?: boolean;
 };
 
+export type EvidenceCommandResult = {
+  stagingId?: string;
+  signedUploadUrl?: string;
+  caseId?: string;
+};
+
+export type EvidenceAttemptInput = {
+  bookingId: string;
+  category: string;
+  description: string;
+  files: EvidenceFile[];
+  attempt: EvidenceAttempt;
+};
+
+export type EvidenceAttemptDependencies = {
+  command: (body: Record<string, unknown>, idempotencyKey: string) => Promise<EvidenceCommandResult>;
+  upload: (signedUploadUrl: string, file: EvidenceFile) => Promise<void>;
+};
+
 export function evidenceError(file: EvidenceFile): string | undefined {
   if (!SUPPORT_EVIDENCE_MIMES.includes(file.type as (typeof SUPPORT_EVIDENCE_MIMES)[number]) || file.size < 1 || file.size > MAX_SUPPORT_EVIDENCE_SIZE) {
     return "El archivo debe ser JPG, PNG, WebP o PDF y pesar hasta 10 MiB.";
@@ -49,6 +68,45 @@ export function markEvidenceUploaded(attempt: EvidenceAttempt, index: number, ke
   attempt.fileKeys[index] = key;
   attempt.stagingIds[index] = stagingId;
   attempt.uploaded[index] = true;
+}
+
+export function runEvidenceAttempt(input: EvidenceAttemptInput, dependencies: EvidenceAttemptDependencies): Promise<string> {
+  if (input.attempt.inFlight) return input.attempt.inFlight;
+  if (input.attempt.stagingExpired) return Promise.reject(new Error("La evidencia temporal expiró. Selecciona los archivos nuevamente."));
+  const run = (async () => {
+    const stagingIds: string[] = [];
+    for (const [index, file] of input.files.entries()) {
+      const invalid = evidenceError(file);
+      if (invalid) throw new Error(invalid);
+      const key = fileKey(file);
+      if (input.attempt.fileKeys[index] && input.attempt.fileKeys[index] !== key) throw new Error("El contenido de la incidencia cambió. Intenta nuevamente.");
+      input.attempt.fileKeys[index] = key;
+      if (!input.attempt.uploaded[index]) {
+        const staged = await dependencies.command({ action: "request_staging", bookingId: input.bookingId, mime: file.type, size: file.size }, `${input.attempt.idempotencyKey}:staging:${index}`);
+        if (!staged.stagingId || !staged.signedUploadUrl) throw new Error("No pudimos preparar el archivo.");
+        await dependencies.upload(staged.signedUploadUrl, file);
+        markEvidenceUploaded(input.attempt, index, key, staged.stagingId);
+      }
+      const stagingId = input.attempt.stagingIds[index];
+      if (!stagingId) throw new Error("No pudimos preparar el archivo.");
+      stagingIds.push(stagingId);
+    }
+    try {
+      const result = await dependencies.command({ action: "create", bookingId: input.bookingId, category: input.category, description: input.description, stagingIds }, input.attempt.idempotencyKey);
+      if (!result.caseId) throw new Error("No pudimos crear la incidencia.");
+      return result.caseId;
+    } catch (error) {
+      if (isStagingExpired(error)) input.attempt.stagingExpired = true;
+      throw error;
+    }
+  })();
+  const tracked = run.finally(() => { if (input.attempt.inFlight === tracked) input.attempt.inFlight = undefined; });
+  input.attempt.inFlight = tracked;
+  return tracked;
+}
+
+function isStagingExpired(error: unknown): boolean {
+  return Boolean(error && typeof error === "object" && "code" in error && (error as { code?: unknown }).code === "STAGING_EXPIRED");
 }
 
 export function signedUploadParts(value: string): { path: string; token: string } {

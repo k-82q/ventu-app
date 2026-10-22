@@ -166,7 +166,7 @@ Deno.test("renders proposed catalog rows without enabling their emission", () =>
   }).body, "El pago del servicio fue liberado.");
   assertEquals(isEmittableTemplate("booking.reminder"), false);
   assertEquals(isEmittableTemplate("payment.confirmed"), false);
-  assertEquals(isEmittableTemplate("support.case_created"), false);
+  assertEquals(isEmittableTemplate("support.case_created"), true);
 });
 
 Deno.test("rejects undeclared template keys that only reuse a valid suffix", () => {

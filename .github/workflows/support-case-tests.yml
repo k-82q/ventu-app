@@ -1,0 +1,35 @@
+name: Support case tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/support-case-command/**"
+      - "supabase/functions/cleanup-case-evidence/**"
+      - "supabase/functions/tests/support-case-*.test.ts"
+      - "supabase/functions/tests/cleanup-case-evidence.test.ts"
+      - "supabase/migrations/**"
+      - "supabase/tests/obs63-support-case.sql"
+      - ".github/workflows/support-case-tests.yml"
+  push:
+    branches: [master]
+
+jobs:
+  support-case-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: 2.9.6
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.120.0
+      - run: npm ci
+      - run: deno test --node-modules-dir=manual --allow-env --allow-net supabase/functions/tests/support-case-create.test.ts supabase/functions/tests/cleanup-case-evidence.test.ts
+      - name: Start isolated Supabase database
+        run: supabase db start
+      - name: Run OBS-63 support case pgTAP suite
+        run: supabase test db supabase/tests/obs63-support-case.sql
+      - name: Stop isolated Supabase database
+        if: always()
+        run: supabase stop --no-backup

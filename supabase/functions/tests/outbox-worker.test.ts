@@ -121,6 +121,41 @@ Deno.test("does not emit proposed templates without a producer", async () => {
   assertEquals(failure, "INVALID_TEMPLATE");
 });
 
+Deno.test("processes the support case notification produced by OBS-63", async () => {
+  let title = "";
+  const outcome = await processOutboxEvent({
+    id: EVENT_ID,
+    type: "support_case.notification",
+    recipient_id: "83000000-0000-4000-8000-000000000003",
+    channel: "in_app",
+    template_key: "support.case_created",
+    payload: {
+      booking_id: "83000000-0000-4000-8000-000000000003",
+      case_id: "83000000-0000-4000-8000-000000000004",
+      status: "case_created",
+    },
+    attempts: 1,
+    lease_token: "83000000-0000-4000-8000-000000000005",
+    provider_message_id: null,
+    provider_response: null,
+    recipient_email: null,
+    push_tokens: [],
+  }, {
+    claim: () => Promise.resolve([]),
+    ackSuccess: (input) => {
+      title = input.title ?? "";
+      return Promise.resolve(true);
+    },
+    ackFailure: () => Promise.resolve(true),
+  }, {
+    sendEmail: () => Promise.reject(new Error("must not send")),
+    sendPush: () => Promise.reject(new Error("must not send")),
+    checkPushReceipts: () => Promise.reject(new Error("must not check")),
+  });
+  assertEquals(outcome, "delivered");
+  assertEquals(title, "Caso de soporte creado");
+});
+
 Deno.test("uses the same Resend idempotency key for every retry", async () => {
   const keys: string[] = [];
   const fetcher: typeof fetch = (_url, init) => {

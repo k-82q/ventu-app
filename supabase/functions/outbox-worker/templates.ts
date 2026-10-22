@@ -198,12 +198,13 @@ export function renderReconciliationTemplate(
 // Claves que el worker puede efectivamente emitir. booking.reminder,
 // payment.* y support.* ya tienen renderer (arriba) pero ningún productor
 // las encola todavía — quedan fuera a propósito hasta que exista uno.
-// payment_reconciliation.divergence sí tiene productor (OBS-76,
-// payment-reconcile) y debe quedar habilitada.
+// payment_reconciliation.divergence y support.case_created tienen productores
+// reales y deben quedar habilitadas.
 export function isEmittableTemplate(templateKey: string): boolean {
   return templateKey === "booking.status_changed" ||
     templateKey === "service_confirmation.requested" ||
-    templateKey === "payment_reconciliation.divergence";
+    templateKey === "payment_reconciliation.divergence" ||
+    templateKey === "support.case_created";
 }
 
 export function renderTemplate(

@@ -8,6 +8,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - OBS-63 · Productor `support-case-command` para abrir casos de soporte con
   staging privado de evidencias, creación atómica, `payout_hold`, adjuntos,
   auditoría/outbox, autorización, idempotencia, rollback y concurrencia.
+  Nuevo workflow de CI `support-case-tests` que corre los tests Deno
+  (`support-case-create`, `cleanup-case-evidence`) y el pgTAP
+  `obs63-support-case.sql` en PR y en push a master.
 - OBS-78 · Caos de pagos: eventos fuera de orden. Nueva suite
   `supabase/functions/tests/payment-webhook-ordering.test.ts` que genera
   TODAS las permutaciones de llegada de un set de eventos y asserta que el

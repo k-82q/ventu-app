@@ -42,15 +42,22 @@ export type Commands = {
     acceptances: { slug: string; version: string }[];
   };
   "booking-permissions": { bookingIds: string[] };
+  "support-case-command":
+    | { action: "request_staging"; bookingId: string; mime: string; size: number }
+    | { action: "create"; bookingId: string; category: string; description: string; stagingIds: string[] }
+    | { action: "read_case"; caseId: string }
+    | { action: "list_cases"; limit?: number; offset?: number }
+    | { action: "signed_evidence_url"; caseId: string; attachmentId: string };
 };
 
 export async function invokeCommand<K extends keyof Commands, T = unknown>(
   name: K,
   body: Commands[K],
+  options?: { idempotencyKey?: string },
 ): Promise<T> {
   const { data, error } = await supabase.functions.invoke<Envelope<T>>(name, {
     body,
-    headers: { "Idempotency-Key": crypto.randomUUID() },
+    headers: { "Idempotency-Key": options?.idempotencyKey ?? crypto.randomUUID() },
   });
 
   if (error) {

@@ -129,7 +129,7 @@ function BookingDetailBody({ b, signError }: { b: LoadedBooking; signError: bool
           Revisa tu conexión y vuelve a intentarlo. No se liberó ningún pago.
         </VAlert>
       ) : null}
-      {b.confirmationStatus !== "confirmed" ? <SupportCaseButton /> : null}
+      {b.confirmationStatus !== "confirmed" ? <SupportCaseButton bookingId={b.id} /> : null}
     </>
   );
 }

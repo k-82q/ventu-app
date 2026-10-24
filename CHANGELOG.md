@@ -5,6 +5,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-65 · Seguimiento móvil de casos de soporte con acceso autorizado, timeline,
+  refresco al volver a primer plano y evidencias privadas mediante selección
+  JIT, staging idempotente y URLs firmadas de OBS-63.
 - OBS-63 · Productor `support-case-command` para abrir casos de soporte con
   staging privado de evidencias, creación atómica, `payout_hold`, adjuntos,
   auditoría/outbox, autorización, idempotencia, rollback y concurrencia.

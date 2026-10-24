@@ -144,6 +144,68 @@ Deno.test("normalizes real PostgreSQL rows without exposing private storage path
   assertEquals("path" in read, false);
 });
 
+Deno.test("normalizes a case list without exposing private fields", () => {
+  assertEquals(mapRpcResult("list_cases", [{
+    case_id: CASE_ID,
+    booking_id: BOOKING_ID,
+    category: "quality",
+    description: "x",
+    status: "open",
+    created_at: "2032-01-01T00:00:00Z",
+  }]), {
+    action: "list_cases",
+    cases: [{
+      caseId: CASE_ID,
+      bookingId: BOOKING_ID,
+      category: "quality",
+      description: "x",
+      status: "open",
+      createdAt: "2032-01-01T00:00:00Z",
+    }],
+  });
+  assertEquals("attachments" in ((mapRpcResult("list_cases", []).cases?.[0]) ?? {}), false);
+});
+
+Deno.test("lists only through the verified actor and preserves pagination", async () => {
+  let received: SupportCaseCommandInput | undefined;
+  const handler = createSupportCaseHandler({
+    ...deps((input) => {
+      received = input;
+      return Promise.resolve({ action: "list_cases", cases: [] });
+    }),
+  });
+  const response = await handler(request({ action: "list_cases", limit: 20, offset: 40 }));
+  assertEquals(response.status, 200);
+  assertEquals(received, { action: "list_cases", actorId: ACTOR_ID, limit: 20, offset: 40, idempotencyKey: "case-key-1" });
+
+  const invalid = await handler(request({ action: "list_cases", limit: 51, userId: ACTOR_ID }));
+  assertEquals(invalid.status, 400);
+
+  const unauthenticated = await createSupportCaseHandler({
+    ...deps(),
+    verifyActor: () => Promise.resolve(null),
+  })(request({ action: "list_cases" }));
+  assertEquals(unauthenticated.status, 401);
+});
+
+Deno.test("forwards list_cases to the authorized summary RPC", async () => {
+  let rpcName = "";
+  let params: Record<string, unknown> | undefined;
+  const client = {
+    rpc: (name: string, input: Record<string, unknown>) => {
+      rpcName = name;
+      params = input;
+      return Promise.resolve({ data: [], error: null });
+    },
+    download: () => Promise.resolve({ data: null, error: null }),
+    createSignedUploadUrl: () => Promise.resolve({ data: { signedUrl: "upload" }, error: null }),
+    createSignedUrl: () => Promise.resolve({ data: { signedUrl: "read" }, error: null }),
+  };
+  assertEquals(await runSupportCaseCommand({ action: "list_cases", actorId: ACTOR_ID, limit: 10, offset: 5, idempotencyKey: "list-key" }, client), { action: "list_cases", cases: [] });
+  assertEquals(rpcName, "list_support_cases");
+  assertEquals(params, { p_actor_id: ACTOR_ID, p_limit: 10, p_offset: 5 });
+});
+
 Deno.test("endpoint command resolves consumed staging through idempotency", async () => {
   const calls: string[] = [];
   const raw = { case_id: CASE_ID, status: "open", payout_hold: true };

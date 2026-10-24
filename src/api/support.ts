@@ -23,6 +23,8 @@ export type SupportCase = {
   events: { eventId: string; actorId: string; type: string; createdAt: string }[];
 };
 
+export type SupportCaseSummary = Pick<SupportCase, "caseId" | "bookingId" | "category" | "description" | "status" | "createdAt">;
+
 
 type SupportCommandResult = {
   action: string;
@@ -30,6 +32,7 @@ type SupportCommandResult = {
   signedUploadUrl?: string;
   caseId?: string;
   case?: SupportCase;
+  cases?: SupportCaseSummary[];
   signedUrl?: string;
 };
 
@@ -72,6 +75,11 @@ export async function getSupportCase(caseId: string): Promise<SupportCase> {
   const result = await command({ action: "read_case", caseId }, crypto.randomUUID());
   if (!result.case) throw new Error("No pudimos cargar la incidencia.");
   return result.case;
+}
+
+export async function listSupportCases(input: { limit?: number; offset?: number } = {}): Promise<SupportCaseSummary[]> {
+  const result = await command({ action: "list_cases", limit: input.limit, offset: input.offset }, crypto.randomUUID());
+  return result.cases ?? [];
 }
 
 export async function getSupportEvidenceUrl(caseId: string, attachmentId: string): Promise<string> {

@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.117.2";
 
-export type SupportCaseAction = "request_staging" | "create" | "read_case" | "signed_evidence_url";
+export type SupportCaseAction = "request_staging" | "create" | "read_case" | "list_cases" | "signed_evidence_url";
 export type SupportCaseCommandInput = {
   action: SupportCaseAction;
   actorId: string;
@@ -12,6 +12,8 @@ export type SupportCaseCommandInput = {
   stagingIds?: string[];
   mime?: string;
   size?: number;
+  limit?: number;
+  offset?: number;
   idempotencyKey: string;
 };
 
@@ -24,6 +26,14 @@ export type SupportCaseCommandResult = {
   expiresAt?: string;
   signedUploadUrl?: string;
   signedUrl?: string;
+  cases?: Array<{
+    caseId: string;
+    bookingId: string;
+    category: string;
+    status: string;
+    description: string;
+    createdAt: string;
+  }>;
   case?: {
     caseId: string;
     bookingId: string;
@@ -78,7 +88,7 @@ function parseInput(body: unknown, idempotencyKey: string | null): Omit<SupportC
   if (!body || typeof body !== "object") throw new Error("INVALID_INPUT");
   const input = body as Record<string, unknown>;
   if (IDENTITY_FIELDS.some((field) => field in input)) throw new Error("INVALID_INPUT");
-  if (typeof input.action !== "string" || !["request_staging", "create", "read_case", "signed_evidence_url"].includes(input.action)) throw new Error("INVALID_INPUT");
+  if (typeof input.action !== "string" || !["request_staging", "create", "read_case", "list_cases", "signed_evidence_url"].includes(input.action)) throw new Error("INVALID_INPUT");
   if (!idempotencyKey?.trim()) throw new Error("INVALID_IDEMPOTENCY_KEY");
 
   const action = input.action as SupportCaseAction;
@@ -89,6 +99,11 @@ function parseInput(body: unknown, idempotencyKey: string | null): Omit<SupportC
   if (action === "create") {
     if (!valueUuid(input.bookingId) || typeof input.category !== "string" || !CATEGORIES.has(input.category) || typeof input.description !== "string" || input.description.trim().length < 1 || input.description.length > 2000 || !Array.isArray(input.stagingIds) || input.stagingIds.some((id) => !valueUuid(id))) throw new Error("INVALID_INPUT");
     return { action, bookingId: input.bookingId, category: input.category, description: input.description, stagingIds: input.stagingIds as string[], idempotencyKey };
+  }
+  if (action === "list_cases") {
+    if (input.limit !== undefined && (!Number.isInteger(input.limit) || (input.limit as number) < 1 || (input.limit as number) > 50)) throw new Error("INVALID_INPUT");
+    if (input.offset !== undefined && (!Number.isInteger(input.offset) || (input.offset as number) < 0)) throw new Error("INVALID_INPUT");
+    return { action, limit: input.limit === undefined ? 50 : input.limit as number, offset: input.offset === undefined ? 0 : input.offset as number, idempotencyKey };
   }
   if (!valueUuid(input.caseId)) throw new Error("INVALID_INPUT");
   if (action === "signed_evidence_url" && !valueUuid(input.attachmentId)) throw new Error("INVALID_INPUT");
@@ -152,6 +167,11 @@ function rawRow(data: unknown): Record<string, unknown> {
   return row as Record<string, unknown>;
 }
 
+function rawRows(data: unknown): Array<Record<string, unknown>> {
+  if (!Array.isArray(data)) return [];
+  return data.filter((row): row is Record<string, unknown> => !!row && typeof row === "object");
+}
+
 function mapNestedRows(value: unknown, keys: Record<string, string>): Array<Record<string, unknown>> {
   if (!Array.isArray(value)) return [];
   return value.map((item) => {
@@ -162,6 +182,19 @@ function mapNestedRows(value: unknown, keys: Record<string, string>): Array<Reco
 }
 
 export function mapRpcResult(action: SupportCaseAction, data: unknown): SupportCaseCommandResult {
+  if (action === "list_cases") {
+    return {
+      action,
+      cases: rawRows(data).map((item) => ({
+        caseId: String(item.case_id),
+        bookingId: String(item.booking_id),
+        category: String(item.category),
+        status: String(item.status),
+        description: String(item.description),
+        createdAt: String(item.created_at),
+      })),
+    };
+  }
   const row = rawRow(data);
   if (action === "request_staging") {
     return {
@@ -214,13 +247,15 @@ export async function runSupportCaseCommand(input: SupportCaseCommandInput, clie
       throw stagingError;
     }
   }
-  const rpc = input.action === "request_staging" ? "request_case_evidence_staging" : input.action === "create" ? "create_support_case" : input.action === "read_case" ? "read_support_case" : "create_support_case_signed_url";
+  const rpc = input.action === "request_staging" ? "request_case_evidence_staging" : input.action === "create" ? "create_support_case" : input.action === "read_case" ? "read_support_case" : input.action === "list_cases" ? "list_support_cases" : "create_support_case_signed_url";
   const params = input.action === "request_staging"
       ? { p_booking_id: input.bookingId, p_actor_id: input.actorId, p_mime: input.mime, p_size: input.size, p_idempotency_key: input.idempotencyKey }
     : input.action === "create"
       ? { p_booking_id: input.bookingId, p_actor_id: input.actorId, p_category: input.category, p_description: input.description, p_staging_ids: input.stagingIds, p_idempotency_key: input.idempotencyKey }
       : input.action === "read_case"
         ? { p_case_id: input.caseId, p_actor_id: input.actorId }
+        : input.action === "list_cases"
+          ? { p_actor_id: input.actorId, p_limit: input.limit, p_offset: input.offset }
         : { p_case_id: input.caseId, p_attachment_id: input.attachmentId, p_actor_id: input.actorId };
   const { data, error } = await client.rpc(rpc, params);
   if (error) throw error;

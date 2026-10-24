@@ -46,6 +46,7 @@ export type Commands = {
     | { action: "request_staging"; bookingId: string; mime: string; size: number }
     | { action: "create"; bookingId: string; category: string; description: string; stagingIds: string[] }
     | { action: "read_case"; caseId: string }
+    | { action: "list_cases"; limit?: number; offset?: number }
     | { action: "signed_evidence_url"; caseId: string; attachmentId: string };
 };
 

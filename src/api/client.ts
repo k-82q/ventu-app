@@ -63,8 +63,8 @@ export type { LegalDocument } from "./legal";
 
 // ── Notificaciones (Supabase) ───────────────────────────────────
 export { getNotifications, getNotificationPrefs } from "./notifications-api";
-export { createSupportCase, getSupportCase, getSupportEvidenceUrl } from "./support";
-export type { CaseCategory, SupportCase } from "./support";
+export { createSupportCase, getSupportCase, listSupportCases, getSupportEvidenceUrl } from "./support";
+export type { CaseCategory, SupportCase, SupportCaseSummary } from "./support";
 
 // ── Mutaciones (Edge Functions) ─────────────────────────────────
 

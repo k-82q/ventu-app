@@ -7,6 +7,7 @@ import {
   signedUploadParts,
 } from "../../../src/features/support/evidence.ts";
 import { shouldRefreshSupportCase } from "../../../src/features/support/foreground.ts";
+import { caseCategoryLabel, caseEventLabel, caseStatusLabel } from "../../../src/features/support/labels.ts";
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) throw new Error(message);
@@ -85,4 +86,13 @@ Deno.test("OBS-65 extracts a relative signed upload path", () => {
 Deno.test("OBS-65 refreshes only on a real foreground transition", () => {
   assert(shouldRefreshSupportCase("background", "active"), "background return was not detected");
   assert(!shouldRefreshSupportCase("active", "active"), "duplicate active state triggered refresh");
+});
+
+Deno.test("OBS-65 presents support values in Spanish with safe fallbacks", () => {
+  assert(caseCategoryLabel("quality") === "Calidad", "quality was not translated");
+  assert(caseStatusLabel("open") === "Abierto", "open was not translated");
+  assert(caseEventLabel("support_case_opened") === "Caso abierto", "case event was not translated");
+  assert(caseCategoryLabel("unknown_category") === "Motivo no especificado", "unknown category leaked");
+  assert(caseStatusLabel("unknown_status") === "Estado no disponible", "unknown status leaked");
+  assert(caseEventLabel("unknown_event") === "Actualización del caso", "unknown event leaked");
 });

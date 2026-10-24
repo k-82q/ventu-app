@@ -6,15 +6,7 @@ import { useTheme } from "@/theme/theme.native";
 import { space } from "@/theme/tokens";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useSupportEvidenceUrl, useSupportCase, useRefreshSupportCaseOnForeground, type SupportCase } from "@/features/support/queries";
-
-const STATUS_LABEL: Record<string, string> = {
-  open: "Abierto",
-  awaiting_user: "Esperando información",
-  awaiting_provider: "Esperando al proveedor",
-  under_review: "En revisión",
-  resolved: "Resuelto",
-  closed: "Cerrado",
-};
+import { caseCategoryLabel, caseEventLabel, caseStatusLabel } from "@/features/support/labels";
 
 export default function CasoDetalle() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -42,8 +34,8 @@ function CaseBody({ data }: { data: SupportCase }) {
   const [urls, setUrls] = React.useState<Record<string, string>>({});
   const [error, setError] = React.useState(false);
   const timeline = [
-    ...data.events.map((event) => ({ id: event.eventId, date: event.createdAt, title: event.type, body: "" })),
-    ...data.messages.map((message) => ({ id: message.messageId, date: message.createdAt, title: "Mensaje", body: message.body })),
+    ...data.events.map((event) => ({ id: event.eventId, date: event.createdAt, kind: "event" as const, title: event.type, body: "" })),
+    ...data.messages.map((message) => ({ id: message.messageId, date: message.createdAt, kind: "message" as const, title: "Mensaje", body: message.body })),
   ].sort((a, b) => a.date.localeCompare(b.date));
 
   const openEvidence = async (attachmentId: string) => {
@@ -60,14 +52,14 @@ function CaseBody({ data }: { data: SupportCase }) {
   return (
     <>
       <Card style={{ gap: space[2] }}>
-        <Text variant="title">{STATUS_LABEL[data.status] ?? data.status}</Text>
-        <Text variant="bodySm" tone="muted">{data.category} · {new Date(data.createdAt).toLocaleDateString("es-CL")}</Text>
+        <Text variant="title">{caseStatusLabel(data.status)}</Text>
+        <Text variant="bodySm" tone="muted">{caseCategoryLabel(data.category)} · {new Date(data.createdAt).toLocaleDateString("es-CL")}</Text>
         <Text variant="body">{data.description}</Text>
         {data.payoutHold ? <Text variant="caption" tone="warning">El pago permanece retenido mientras revisamos el caso.</Text> : null}
       </Card>
       <Card style={{ gap: space[2] }}>
         <Text variant="title">Seguimiento</Text>
-        {timeline.length ? timeline.map((item) => <View key={item.id} style={{ gap: space[1] }}><Text variant="bodySm" style={{ fontFamily: "Inter-Bold" }}>{item.title}</Text><Text variant="caption" tone="muted">{new Date(item.date).toLocaleString("es-CL")}</Text>{item.body ? <Text variant="bodySm">{item.body}</Text> : null}<Divider /></View>) : <Text variant="bodySm" tone="muted">Aún no hay actualizaciones.</Text>}
+        {timeline.length ? timeline.map((item) => <View key={item.id} style={{ gap: space[1] }}><Text variant="bodySm" style={{ fontFamily: "Inter-Bold" }}>{item.kind === "message" ? "Mensaje" : caseEventLabel(item.title)}</Text><Text variant="caption" tone="muted">{new Date(item.date).toLocaleString("es-CL")}</Text>{item.body ? <Text variant="bodySm">{item.body}</Text> : null}<Divider /></View>) : <Text variant="bodySm" tone="muted">Aún no hay actualizaciones.</Text>}
       </Card>
       {data.attachments.length ? <Card style={{ gap: space[2] }}><Text variant="title">Evidencias</Text>{data.attachments.map((attachment) => <Button key={attachment.attachmentId} variant="outline" onPress={() => void openEvidence(attachment.attachmentId)}>{urls[attachment.attachmentId] ? "Abrir evidencia" : "Generar enlace seguro"}</Button>)}{error ? <VAlert tone="destructive" title="No pudimos abrir la evidencia">El enlace pudo expirar. Intenta nuevamente.</VAlert> : null}</Card> : null}
     </>

@@ -1,4 +1,4 @@
-// OBS-67: cliente o proveedor confirma el código de término de servicio.
+// OBS-67/69: sólo el proveedor confirma el código de término de servicio.
 // La comparación es de tiempo constante (ver confirmation-codes/crypto.ts)
 // y el error siempre es genérico: código incorrecto, expirado o agotado se
 // ven iguales desde afuera. Solo el bloqueo por fuerza bruta (423) es
@@ -118,6 +118,7 @@ function mapRpcError(error: unknown): { status: number; error: string } {
   const message = rpcMessage(error);
   if (message.includes("BOOKING_NOT_FOUND")) return { status: 404, error: "not_found" };
   if (message.includes("BOOKING_FORBIDDEN")) return { status: 403, error: "forbidden" };
+  if (message.includes("BOOKING_STATE_CONFLICT")) return { status: 409, error: "booking_state_conflict" };
   if (message.includes("CONFIRMATION_IDEMPOTENCY_MISMATCH")) return { status: 409, error: "idempotency_mismatch" };
   return { status: 500, error: "confirmation_failed" };
 }

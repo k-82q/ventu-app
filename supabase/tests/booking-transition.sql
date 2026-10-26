@@ -5,7 +5,7 @@ select no_plan();
 -- The setup session commits these rows before the pgTAP session or race sessions read them.
 select dblink_connect(
   'obs30_setup',
-  format('dbname=%I user=%I', current_database(), current_user)
+  'host=db port=5432 dbname=postgres user=postgres password=postgres'
 );
 
 select dblink_exec('obs30_setup', $fixture$
@@ -37,11 +37,11 @@ select dblink_exec('obs30_setup', $fixture$
   insert into public.availability (provider_id, weekday, start_time, end_time)
   select '20000000-0000-4000-8000-000000000002', weekday, '00:00', '23:59'
   from generate_series(0, 6) weekday;
-  insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, amount_clp)
+  insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, status, amount_clp)
   select id, '50000000-0000-4000-8000-000000000005',
     '10000000-0000-4000-8000-000000000001',
     '20000000-0000-4000-8000-000000000002',
-    scheduled_at, 1000
+    scheduled_at, case when id = '60000000-0000-4000-8000-000000000011'::uuid then 'completed'::public.booking_status else 'requested'::public.booking_status end, 1000
   from (values
     ('60000000-0000-4000-8000-000000000006'::uuid, '2031-06-01T15:00:00Z'::timestamptz),
     ('60000000-0000-4000-8000-000000000007'::uuid, '2031-06-02T15:00:00Z'::timestamptz),
@@ -54,10 +54,6 @@ select dblink_exec('obs30_setup', $fixture$
     ('60000000-0000-4000-8000-000000000014'::uuid, '2031-06-09T15:00:00Z'::timestamptz),
     ('60000000-0000-4000-8000-000000000015'::uuid, '2031-06-10T15:00:00Z'::timestamptz)
   ) as fixtures(id, scheduled_at);
-  select public.transition_booking('60000000-0000-4000-8000-000000000011', '20000000-0000-4000-8000-000000000002', 'requested', 'accepted', 'obs30-terminal-fixture-accepted');
-  select public.transition_booking('60000000-0000-4000-8000-000000000011', '20000000-0000-4000-8000-000000000002', 'accepted', 'in_progress', 'obs30-terminal-fixture-in-progress');
-  select public.transition_booking('60000000-0000-4000-8000-000000000011', '20000000-0000-4000-8000-000000000002', 'in_progress', 'completion_requested', 'obs30-terminal-fixture-completion-requested');
-  select public.transition_booking('60000000-0000-4000-8000-000000000011', '10000000-0000-4000-8000-000000000001', 'completion_requested', 'completed', 'obs30-terminal-fixture-completed');
   create or replace function public.obs30_try_transition(
     p_booking_id uuid, p_actor_id uuid, p_expected public.booking_status,
     p_to public.booking_status, p_key text
@@ -138,8 +134,8 @@ select is((select count(*)::int from public.booking_events where booking_id = '6
 select ok((select response->>'status' from public.idempotency_keys where key = 'obs30-idempotent') = 'accepted', 'stored response matches booking transition');
 select ok((select status::text from public.bookings where id = '60000000-0000-4000-8000-000000000012') = 'accepted', 'stored response matches final booking state');
 
-select dblink_connect('obs30_race_a', format('dbname=%I user=%I', current_database(), current_user));
-select dblink_connect('obs30_race_b', format('dbname=%I user=%I', current_database(), current_user));
+select dblink_connect('obs30_race_a', 'host=db port=5432 dbname=postgres user=postgres password=postgres');
+select dblink_connect('obs30_race_b', 'host=db port=5432 dbname=postgres user=postgres password=postgres');
 select dblink_send_query('obs30_race_a', $race$select public.obs30_try_transition('60000000-0000-4000-8000-000000000015', '20000000-0000-4000-8000-000000000002', 'requested', 'accepted', 'obs30-race-a')$race$);
 select dblink_send_query('obs30_race_b', $race$select public.obs30_try_transition('60000000-0000-4000-8000-000000000015', '20000000-0000-4000-8000-000000000002', 'requested', 'rejected', 'obs30-race-b')$race$);
 create temporary table obs30_race_results(value text);

@@ -1,6 +1,7 @@
 -- OBS-52: case_status de seis estados, payout_hold, y aislamiento RLS entre
 -- participantes de reservas distintas.
 
+begin;
 select no_plan();
 
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at)
@@ -18,6 +19,10 @@ values
   ('52000000-0000-4000-8000-000000000003', 'OBS52 Outsider', false, false),
   ('52000000-0000-4000-8000-000000000004', 'OBS52 Admin', false, true)
 on conflict (id) do update set is_admin = excluded.is_admin;
+insert into public.provider_profiles (profile_id, trade, timezone)
+values ('52000000-0000-4000-8000-000000000002', 'OBS52 Provider', 'America/Santiago')
+on conflict (profile_id) do update
+set trade = excluded.trade, timezone = excluded.timezone;
 
 insert into public.categories (id, slug, name)
 values ('52000000-0000-4000-8000-000000000005', 'obs52-test', 'OBS52 Test')
@@ -28,6 +33,10 @@ values ('52000000-0000-4000-8000-000000000006',
   '52000000-0000-4000-8000-000000000002',
   '52000000-0000-4000-8000-000000000005', 'OBS52 Test Service', 1000)
 on conflict (id) do nothing;
+insert into public.availability (provider_id, weekday, start_time, end_time)
+select '52000000-0000-4000-8000-000000000002', weekday::smallint, '00:00', '23:59'
+from generate_series(0, 6) weekday
+on conflict do nothing;
 
 -- Caso A: se muta en la sección de máquina de estados.
 insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, amount_clp)
@@ -70,7 +79,7 @@ select is(
   (select array_agg(enumlabel order by enumsortorder)
     from pg_enum e join pg_type t on t.oid = e.enumtypid
     where t.typname = 'case_status'),
-  array['open', 'awaiting_user', 'awaiting_provider', 'under_review', 'resolved', 'closed'],
+  array['open', 'awaiting_user', 'awaiting_provider', 'under_review', 'resolved', 'closed']::name[],
   'case_status tiene los seis estados, sin in_review'
 );
 select ok(
@@ -120,64 +129,55 @@ select lives_ok(
 -- ── Aislamiento RLS (caso B) ─────────────────────────────────────────────
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '52000000-0000-4000-8000-000000000003', true);
-select is(
-  (select count(*)::int from public.support_cases where id = '52000000-0000-4000-8000-00000000000d'),
-  0, 'un outsider no ve el caso de otra reserva'
+select throws_ok(
+  $$select count(*) from public.support_cases where id = '52000000-0000-4000-8000-00000000000d'$$,
+  '42501', null, 'un outsider no puede leer casos directamente'
 );
-select is(
-  (select count(*)::int from public.case_messages where case_id = '52000000-0000-4000-8000-00000000000d'),
-  0, 'un outsider no ve los mensajes de un caso ajeno'
+select throws_ok(
+  $$select count(*) from public.case_messages where case_id = '52000000-0000-4000-8000-00000000000d'$$,
+  '42501', null, 'un outsider no puede leer mensajes directamente'
 );
-select is(
-  (select count(*)::int from public.case_attachments where case_id = '52000000-0000-4000-8000-00000000000d'),
-  0, 'un outsider no ve los adjuntos de un caso ajeno'
+select throws_ok(
+  $$select count(*) from public.case_attachments where case_id = '52000000-0000-4000-8000-00000000000d'$$,
+  '42501', null, 'un outsider no puede leer adjuntos directamente'
 );
-select is(
-  (select exists(
-    update public.support_cases set status = 'awaiting_user'
-      where id = '52000000-0000-4000-8000-00000000000d'
-      returning 1
-  )),
-  false,
+select throws_ok(
+  $$update public.support_cases set status = 'awaiting_user'
+    where id = '52000000-0000-4000-8000-00000000000d'$$,
+  '42501', null,
   'un outsider no puede mutar el status de un caso ajeno'
 );
 
 select set_config('request.jwt.claim.sub', '52000000-0000-4000-8000-000000000001', true);
-select is(
-  (select count(*)::int from public.support_cases where id = '52000000-0000-4000-8000-00000000000d'),
-  1, 'el participante ve su propio caso'
+select throws_ok(
+  $$select count(*) from public.support_cases where id = '52000000-0000-4000-8000-00000000000d'$$,
+  '42501', null, 'el participante no lee casos sin la operación autorizada'
 );
-select is(
-  (select count(*)::int from public.case_attachments where case_id = '52000000-0000-4000-8000-00000000000d'),
-  1, 'el participante ve sus propios adjuntos'
+select throws_ok(
+  $$select count(*) from public.case_attachments where case_id = '52000000-0000-4000-8000-00000000000d'$$,
+  '42501', null, 'el participante no lee adjuntos sin la operación autorizada'
 );
-select is(
-  (select exists(
-    update public.support_cases set status = 'awaiting_user'
-      where id = '52000000-0000-4000-8000-00000000000d'
-      returning 1
-  )),
-  false,
+select throws_ok(
+  $$update public.support_cases set status = 'awaiting_user'
+    where id = '52000000-0000-4000-8000-00000000000d'$$,
+  '42501', null,
   'un participante (no admin) no puede mutar el status del caso'
 );
 
 select set_config('request.jwt.claim.sub', '52000000-0000-4000-8000-000000000004', true);
-select is(
-  (select count(*)::int from public.support_cases where id = '52000000-0000-4000-8000-00000000000d'),
-  1, 'el admin ve cualquier caso'
+select throws_ok(
+  $$select count(*) from public.support_cases where id = '52000000-0000-4000-8000-00000000000d'$$,
+  '42501', null, 'el admin no lee casos directamente sin grant explícito'
 );
-select is(
-  (select count(*)::int from public.case_attachments where case_id = '52000000-0000-4000-8000-00000000000d'),
-  1, 'el admin ve cualquier adjunto'
+select throws_ok(
+  $$select count(*) from public.case_attachments where case_id = '52000000-0000-4000-8000-00000000000d'$$,
+  '42501', null, 'el admin no lee adjuntos directamente sin grant explícito'
 );
-select is(
-  (select exists(
-    update public.support_cases set status = 'awaiting_provider'
-      where id = '52000000-0000-4000-8000-00000000000d'
-      returning 1
-  )),
-  true,
-  'el admin puede mutar el status del caso'
+select throws_ok(
+  $$update public.support_cases set status = 'awaiting_provider'
+    where id = '52000000-0000-4000-8000-00000000000d'$$,
+  '42501', null,
+  'el admin no muta el status sin grant explícito'
 );
 reset role;
 
@@ -201,3 +201,4 @@ delete from auth.users where id in (
 );
 
 select * from finish();
+rollback;

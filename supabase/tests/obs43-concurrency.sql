@@ -127,21 +127,23 @@ insert into obs43_race_results(value)
   union all
   select value from dblink_get_result('obs43_race_b') as t(value text);
 
-select is((select count(*)::int from obs43_race_results where value = 'OK'), 2,
-  'concurrent requests with distinct idempotency keys both complete');
+select is((select count(*)::int from obs43_race_results where value = 'OK'), 1,
+  'only one concurrent request can create the active OTP');
+select is((select count(*)::int from obs43_race_results where value = 'CONFIRMATION_ACTIVE'), 1,
+  'the competing request is rejected while an OTP is active');
 select is((select count(*)::int from public.service_confirmations
-  where booking_id = (select booking_id from obs43_ids)), 2,
-  'concurrent requests leave two append-only confirmation rows');
+  where booking_id = (select booking_id from obs43_ids)), 1,
+  'concurrent requests leave one confirmation row');
 select is((select count(*)::int from public.service_confirmations
   where booking_id = (select booking_id from obs43_ids) and status = 'pending'), 1,
   'concurrent requests leave exactly one pending confirmation');
 select is((select count(*)::int from public.booking_events
-  where booking_id = (select booking_id from obs43_ids)), 2,
-  'each serialized request has one confirmation event');
+  where booking_id = (select booking_id from obs43_ids)), 1,
+  'only the successful request creates a confirmation event');
 select is((select count(*)::int from public.outbox_events
   where dedupe_key like 'service-confirmation:%'
-    and payload->>'booking_id' = (select booking_id::text from obs43_ids)), 6,
-  'each request has three deduped outbox events');
+    and payload->>'booking_id' = (select booking_id::text from obs43_ids)), 3,
+  'only the successful request creates three deduped outbox events');
 select is((select count(*)::int from public.outbox_events
   where dedupe_key like 'service-confirmation:%'
     and payload->>'booking_id' = (select booking_id::text from obs43_ids)
@@ -153,8 +155,8 @@ select is((select count(*)::int from public.outbox_events
     and channel in ('email', 'push') and payload ? 'code'), 0,
   'email and push events never retain an OTP');
 select is((select count(*)::int from public.idempotency_keys
-  where key in ((select key_a from obs43_ids), (select key_b from obs43_ids))), 2,
-  'distinct idempotency keys remain independently registered');
+  where key in ((select key_a from obs43_ids), (select key_b from obs43_ids))), 1,
+  'only the successful request registers idempotency');
 select is((select count(*)::int from public.outbox_events
   where dedupe_key like (select legacy_prefix || ':%' from obs43_ids) and payload ? 'code'), 0,
   'historical events are redacted before they can be retried');

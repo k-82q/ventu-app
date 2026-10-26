@@ -12,6 +12,7 @@ import type {
   MaestroVisit,
   PaymentStatus,
 } from "./types";
+import { providerVisitStatus } from "@/features/maestro/visit-status";
 
 type Row = Record<string, unknown>;
 
@@ -32,7 +33,7 @@ const toInitials = (name: string): string =>
 
 const BOOKING_SELECT = `
   id, provider_id, scheduled_at, status, payment_status,
-  confirmation_status, amount_clp, notes,
+  confirmation_status, confirmation_expires_at, amount_clp, notes,
   services(title),
   provider:profiles!bookings_provider_id_fkey(full_name, provider_profiles(trade, timezone)),
   addresses(line)
@@ -60,6 +61,7 @@ function mapBooking(r: Row): Booking {
     status: r.status as BookingStatus,
     paymentStatus: r.payment_status as PaymentStatus,
     confirmationStatus: r.confirmation_status as ConfirmationStatus,
+    confirmationExpiresAt: (r.confirmation_expires_at as string | null) ?? undefined,
   };
 }
 
@@ -94,14 +96,14 @@ export async function getMaestroVisits(): Promise<MaestroVisit[]> {
   const { data, error } = await supabase
     .from("bookings")
     .select(`
-      id, scheduled_at, status,
+      id, scheduled_at, status, confirmation_status, confirmation_expires_at,
       services(title),
       client:profiles!bookings_client_id_fkey(full_name, phone),
       provider:profiles!bookings_provider_id_fkey(provider_profiles(timezone)),
       addresses(line)
     `)
     .eq("provider_id", user.id)
-    .in("status", ["accepted", "in_progress"])
+    .in("status", ["accepted", "in_progress", "completion_requested"])
     .order("scheduled_at");
   if (error) throw new Error(`Visitas: ${error.message}`);
 
@@ -126,7 +128,11 @@ export async function getMaestroVisits(): Promise<MaestroVisit[]> {
         (providerProfiles?.[0]?.timezone as string) ?? DEFAULT_TIMEZONE,
       ),
       serviceName: (service?.title as string) ?? "",
-      status: status === "in_progress" ? "en_route" as const : "confirmed" as const,
+      status: providerVisitStatus(
+        status,
+        row.confirmation_status as ConfirmationStatus,
+        row.confirmation_expires_at as string | null | undefined,
+      ),
       bookingStatus: status,
     };
   });

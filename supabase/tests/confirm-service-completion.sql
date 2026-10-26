@@ -15,6 +15,10 @@ values
   ('67100000-0000-4000-8000-000000000001', 'OBS67Fix Client', false),
   ('67100000-0000-4000-8000-000000000002', 'OBS67Fix Provider', true)
 on conflict (id) do nothing;
+insert into public.provider_profiles (profile_id, trade, timezone)
+values ('67100000-0000-4000-8000-000000000002', 'OBS67Fix Provider', 'America/Santiago')
+on conflict (profile_id) do update
+set trade = excluded.trade, timezone = excluded.timezone;
 insert into public.categories (id, slug, name)
 values ('67100000-0000-4000-8000-000000000004', 'obs67fix-test', 'OBS67Fix Test')
 on conflict (id) do nothing;
@@ -23,11 +27,15 @@ values ('67100000-0000-4000-8000-000000000005',
   '67100000-0000-4000-8000-000000000002',
   '67100000-0000-4000-8000-000000000004', 'OBS67Fix Test Service', 1000)
 on conflict (id) do nothing;
-insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, amount_clp)
+insert into public.availability (provider_id, weekday, start_time, end_time)
+select '67100000-0000-4000-8000-000000000002', weekday::smallint, '00:00', '23:59'
+from generate_series(0, 6) weekday
+on conflict do nothing;
+insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, status, confirmation_status, amount_clp)
 values ('67100000-0000-4000-8000-000000000006',
   '67100000-0000-4000-8000-000000000005',
   '67100000-0000-4000-8000-000000000001',
-  '67100000-0000-4000-8000-000000000002', '2031-01-01T00:00:00Z', 1000)
+  '67100000-0000-4000-8000-000000000002', '2031-01-01T00:00:00Z', 'in_progress', 'pending', 1000)
 on conflict (id) do nothing;
 insert into public.service_confirmations (id, booking_id, code_hash, requested_by, expires_at)
 values (
@@ -41,7 +49,7 @@ set local role service_role;
 -- Un intento inválido no lanza excepción, y failed_attempts queda commiteado.
 select is(
   (select status from public.confirm_service_completion(
-    '67100000-0000-4000-8000-000000000006', '67100000-0000-4000-8000-000000000001',
+    '67100000-0000-4000-8000-000000000006', '67100000-0000-4000-8000-000000000002',
     '67100000-0000-4000-8000-000000000007', false, 'obs67fix-attempt-1'
   )),
   'invalid',
@@ -57,21 +65,21 @@ select is(
 -- Tres intentos más (2, 3, 4): sigue 'invalid' y failed_attempts sube cada vez.
 select is(
   (select status from public.confirm_service_completion(
-    '67100000-0000-4000-8000-000000000006', '67100000-0000-4000-8000-000000000001',
+    '67100000-0000-4000-8000-000000000006', '67100000-0000-4000-8000-000000000002',
     '67100000-0000-4000-8000-000000000007', false, 'obs67fix-attempt-2'
   )),
   'invalid', 'second wrong attempt also invalid'
 );
 select is(
   (select status from public.confirm_service_completion(
-    '67100000-0000-4000-8000-000000000006', '67100000-0000-4000-8000-000000000001',
+    '67100000-0000-4000-8000-000000000006', '67100000-0000-4000-8000-000000000002',
     '67100000-0000-4000-8000-000000000007', false, 'obs67fix-attempt-3'
   )),
   'invalid', 'third wrong attempt also invalid'
 );
 select is(
   (select status from public.confirm_service_completion(
-    '67100000-0000-4000-8000-000000000006', '67100000-0000-4000-8000-000000000001',
+    '67100000-0000-4000-8000-000000000006', '67100000-0000-4000-8000-000000000002',
     '67100000-0000-4000-8000-000000000007', false, 'obs67fix-attempt-4'
   )),
   'invalid', 'fourth wrong attempt also invalid'
@@ -86,7 +94,7 @@ select is(
 -- Quinto intento: bloquea, y el bloqueo también queda commiteado.
 select is(
   (select status from public.confirm_service_completion(
-    '67100000-0000-4000-8000-000000000006', '67100000-0000-4000-8000-000000000001',
+    '67100000-0000-4000-8000-000000000006', '67100000-0000-4000-8000-000000000002',
     '67100000-0000-4000-8000-000000000007', false, 'obs67fix-attempt-5'
   )),
   'locked',

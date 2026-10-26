@@ -28,7 +28,7 @@ const PREF_LABELS: Record<string, { label: string; description: string }> = {
 export async function getNotifications(): Promise<AppNotification[]> {
   const { data, error } = await supabase
     .from("notifications")
-    .select("id, kind, title, body, read_at, created_at")
+    .select("id, kind, title, body, deeplink, read_at, created_at")
     .order("created_at", { ascending: false })
     .limit(50);
   if (error) throw new Error(`Notificaciones: ${error.message}`);
@@ -37,11 +37,21 @@ export async function getNotifications(): Promise<AppNotification[]> {
     kind: r.kind as AppNotification["kind"],
     title: r.title,
     body: r.body,
+    deeplink: typeof r.deeplink === "string" ? r.deeplink : undefined,
     dateLabel: new Date(r.created_at).toLocaleDateString("es-CL", {
       day: "numeric", month: "short",
     }),
     unread: r.read_at === null,
   }));
+}
+
+export async function markNotificationRead(id: string): Promise<void> {
+  const { error } = await supabase
+    .from("notifications")
+    .update({ read_at: new Date().toISOString() })
+    .eq("id", id)
+    .is("read_at", null);
+  if (error) throw new Error(`Notificación: ${error.message}`);
 }
 
 export async function getNotificationPrefs(): Promise<NotificationPref[]> {

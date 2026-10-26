@@ -47,7 +47,7 @@ select ok(
 );
 
 -- ── Fixtures ────────────────────────────────────────────────────────────────
-select dblink_connect('obs50_setup', format('dbname=%I user=%I', current_database(), current_user));
+select dblink_connect('obs50_setup', 'host=db port=5432 dbname=postgres user=postgres password=postgres');
 
 select dblink_exec('obs50_setup', $fixture$
   insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at)
@@ -155,9 +155,9 @@ select ok(
 );
 
 -- ── RLS de fila: participante ve, ajeno no ─────────────────────────────────
-select dblink_connect('obs50_rls_client', format('dbname=%I user=%I', current_database(), current_user));
+select dblink_connect('obs50_rls_client', 'host=db port=5432 dbname=postgres user=postgres password=postgres');
 select dblink_exec('obs50_rls_client', 'set role authenticated');
-select dblink_exec('obs50_rls_client', $$select set_config('request.jwt.claim.sub', '80000000-0000-4000-8000-000000000001', false)$$);
+select dblink_exec('obs50_rls_client', $$set request.jwt.claim.sub = '80000000-0000-4000-8000-000000000001'$$);
 select is(
   (select value from dblink('obs50_rls_client', $$select count(*)::text from public.payments where id = '80000000-0000-4000-8000-000000000008'$$) as t(value text)),
   '1',
@@ -165,13 +165,12 @@ select is(
 );
 select like(
   (select value from dblink('obs50_rls_client', $$select public.obs50_try_read_psp_reference('80000000-0000-4000-8000-000000000008')$$) as t(value text)),
-  '42501:%',
-  'the client cannot read the psp_reference column even on its own row'
+  '42501:%'::text
 );
 
-select dblink_connect('obs50_rls_outsider', format('dbname=%I user=%I', current_database(), current_user));
+select dblink_connect('obs50_rls_outsider', 'host=db port=5432 dbname=postgres user=postgres password=postgres');
 select dblink_exec('obs50_rls_outsider', 'set role authenticated');
-select dblink_exec('obs50_rls_outsider', $$select set_config('request.jwt.claim.sub', '80000000-0000-4000-8000-000000000003', false)$$);
+select dblink_exec('obs50_rls_outsider', $$set request.jwt.claim.sub = '80000000-0000-4000-8000-000000000003'$$);
 select is(
   (select value from dblink('obs50_rls_outsider', $$select count(*)::text from public.payments where id = '80000000-0000-4000-8000-000000000008'$$) as t(value text)),
   '0',

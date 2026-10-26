@@ -163,6 +163,7 @@ Deno.test("returns 401 when the JWT does not identify an actor", async () => {
 for (const [code, status, error] of [
   ["BOOKING_NOT_FOUND", 404, "not_found"],
   ["BOOKING_FORBIDDEN", 403, "forbidden"],
+  ["BOOKING_STATE_CONFLICT", 409, "booking_state_conflict"],
   ["CONFIRMATION_IDEMPOTENCY_MISMATCH", 409, "idempotency_mismatch"],
 ] as const) {
   Deno.test(`maps PostgREST ${code} to HTTP ${status}`, async () => {

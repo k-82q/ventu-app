@@ -11,6 +11,7 @@ import { useTheme } from "@/theme/theme.native";
 import { radius, space } from "@/theme/tokens";
 import { useToast } from "@/theme/toast";
 import type { MaestroVisit } from "@/api/types";
+import { providerVisitLabel } from "@/features/maestro/visit-status";
 
 export function VisitCard({
   visit,
@@ -24,6 +25,9 @@ export function VisitCard({
   const c = useTheme();
   const toast = useToast();
   const enRoute = visit.status === "en_route";
+  const awaitingConfirmation = visit.status === "awaiting_confirmation";
+  const awaitingClientSignature = visit.status === "awaiting_client_signature";
+  const awaitingSupport = visit.status === "awaiting_support";
 
   const onCall = () => {
     if (!visit.clientPhone) {
@@ -41,10 +45,17 @@ export function VisitCard({
           <Text variant="title">{visit.clientName}</Text>
           <Text variant="bodySm" tone="muted">{visit.serviceName}</Text>
         </View>
-        <StatusBadge tone={enRoute ? "success" : "neutral"}>
-          {enRoute ? "En ruta" : "Confirmada"}
-        </StatusBadge>
+        {!awaitingConfirmation && !awaitingClientSignature && !awaitingSupport ? (
+          <StatusBadge tone={enRoute ? "success" : "neutral"}>
+            {providerVisitLabel(visit.status)}
+          </StatusBadge>
+        ) : null}
       </View>
+      {awaitingConfirmation || awaitingClientSignature || awaitingSupport ? (
+        <View style={{ marginLeft: 48 }}>
+          <StatusBadge>{providerVisitLabel(visit.status)}</StatusBadge>
+        </View>
+      ) : null}
       <Divider />
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <Clock size={16} color={c.mutedForeground} strokeWidth={2} />
@@ -91,7 +102,17 @@ export function VisitCard({
           })}
         >
           <Text variant="bodySm" style={{ color: c.primaryForeground, fontFamily: "Inter-Bold" }}>
-            {pending ? "Actualizando…" : enRoute ? "Llegué a la visita" : "Iniciar ruta"}
+            {pending
+              ? "Actualizando…"
+              : awaitingConfirmation
+                ? "Ingresar código"
+                : awaitingClientSignature
+                  ? "Ver detalle"
+                  : awaitingSupport
+                    ? "Ver detalle"
+                  : enRoute
+                    ? "Llegué a la visita"
+                    : "Iniciar ruta"}
           </Text>
         </Pressable>
       </View>

@@ -32,6 +32,8 @@ export type Commands = {
     expectedStatus: BookingStatus;
     to: BookingStatus;
   };
+  "confirm-completion": { bookingId: string; code: string };
+  "request-completion": { bookingId: string };
   "payment-checkout":
     | { bookingId: string }
     | { action: "commit" | "status"; paymentId: string; token: string };
@@ -65,13 +67,24 @@ export async function invokeCommand<K extends keyof Commands, T = unknown>(
       throw new CommandError("Esta acción aún no está disponible. Intenta más tarde.");
     }
     const res = error.context as Response;
-    const payload = (await res.json().catch(() => null)) as Envelope<T> | null;
-    if (payload && !payload.ok) throw new CommandError(payload.error.message, payload.error.code);
+    const payload: unknown = await res.json().catch(() => null);
+    if (payload && typeof payload === "object" && "ok" in payload) {
+      const envelope = payload as Envelope<T>;
+      if (!envelope.ok) throw new CommandError(envelope.error.message, envelope.error.code);
+    } else if (payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string") {
+      throw new CommandError("No pudimos completar la acción.", payload.error);
+    }
     throw new CommandError(res.status === 404
       ? "Esta acción aún no está disponible. Intenta más tarde."
       : "No pudimos completar la acción. Intenta de nuevo.");
   }
 
-  if (!data?.ok) throw new CommandError("No pudimos completar la acción. Intenta de nuevo.");
+  if (!data?.ok) {
+    if ((name === "confirm-completion" || name === "request-completion")
+      && data && typeof data === "object") {
+      return data as T;
+    }
+    throw new CommandError("No pudimos completar la acción. Intenta de nuevo.");
+  }
   return data.data;
 }

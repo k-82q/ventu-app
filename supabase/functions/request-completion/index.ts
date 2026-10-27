@@ -90,6 +90,10 @@ function mapRpcError(error: unknown): { status: number; error: string } {
   if (message.includes("BOOKING_NOT_FOUND")) return { status: 404, error: "not_found" };
   if (message.includes("BOOKING_FORBIDDEN")) return { status: 403, error: "forbidden" };
   if (message.includes("INVALID_BOOKING_STATE")) return { status: 409, error: "invalid_booking_state" };
+  if (message.includes("CONFIRMATION_CLOSED")) return { status: 409, error: "confirmation_closed" };
+  if (message.includes("CONFIRMATION_ACTIVE")) return { status: 409, error: "confirmation_active" };
+  if (message.includes("CONFIRMATION_RENEWAL_COOLDOWN")) return { status: 429, error: "renewal_cooldown" };
+  if (message.includes("CONFIRMATION_RENEWAL_LIMIT")) return { status: 429, error: "renewal_limit" };
   if (message.includes("REQUEST_IDEMPOTENCY_MISMATCH")) return { status: 409, error: "idempotency_mismatch" };
   return { status: 500, error: "request_failed" };
 }

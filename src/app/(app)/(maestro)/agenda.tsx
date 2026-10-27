@@ -4,6 +4,7 @@
 
 import React from "react";
 import { Pressable, ScrollView, View } from "react-native";
+import { useRouter } from "expo-router";
 import { Card, SectionHeader, Skeleton, Text } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
 import { radius, space } from "@/theme/tokens";
@@ -46,6 +47,7 @@ function sectionTitle(date: Date): string {
 
 export default function Agenda() {
   const c = useTheme();
+  const router = useRouter();
   const toast = useToast();
   const visits = useMaestroVisits();
   const start = useStartVisit();
@@ -62,11 +64,21 @@ export default function Agenda() {
       : undefined;
 
   const onAdvance = (v: MaestroVisit) => {
-    const mutation = v.status === "confirmed" ? start : complete;
-    mutation.mutate(
-      { bookingId: v.id, expectedStatus: v.bookingStatus },
-      { onError: (e) => toast(e instanceof Error ? e.message : "No pudimos actualizar la visita") },
-    );
+    if (v.status === "awaiting_confirmation" || v.status === "awaiting_client_signature" || v.status === "awaiting_support") {
+      router.push({ pathname: "/reserva/[id]", params: { id: v.id } });
+      return;
+    }
+    const options = {
+      onError: (e: unknown) => toast(e instanceof Error ? e.message : "No pudimos actualizar la visita"),
+      onSuccess: v.status === "en_route"
+        ? () => router.push({ pathname: "/reserva/[id]", params: { id: v.id } })
+        : undefined,
+    };
+    if (v.status === "confirmed") {
+      start.mutate({ bookingId: v.id, expectedStatus: v.bookingStatus }, options);
+    } else {
+      complete.mutate({ bookingId: v.id }, options);
+    }
   };
 
   return (

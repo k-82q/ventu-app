@@ -39,6 +39,24 @@ Deno.test("returns the minimum envelope and derives actor from JWT", async () =>
   assertEquals(await response.json(), { ok: true, data: { items: [item] } });
 });
 
+Deno.test("answers CORS preflight with the command headers", async () => {
+  const handler = createBookingPermissionsHandler({
+    verifyActor: () => Promise.reject(new Error("OPTIONS must not authenticate")),
+  });
+  const response = await handler(new Request("http://localhost/booking-permissions", {
+    method: "OPTIONS",
+    headers: {
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "authorization, x-client-info, apikey, content-type, idempotency-key",
+    },
+  }));
+  const allowedHeaders = response.headers.get("Access-Control-Allow-Headers") ?? "";
+
+  assertEquals(response.status, 204);
+  assertEquals(allowedHeaders.includes("x-client-info"), true);
+  assertEquals(allowedHeaders.includes("idempotency-key"), true);
+});
+
 Deno.test("rejects identity fields and more than 100 IDs", async () => {
   const handler = createBookingPermissionsHandler(deps());
   assertEquals((await handler(request({ bookingIds: [BOOKING_ID], actorId: ACTOR_ID }))).status, 400);

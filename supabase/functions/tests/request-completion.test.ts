@@ -88,6 +88,10 @@ for (const [code, status, error] of [
   ["BOOKING_FORBIDDEN", 403, "forbidden"],
   ["INVALID_BOOKING_STATE", 409, "invalid_booking_state"],
   ["REQUEST_IDEMPOTENCY_MISMATCH", 409, "idempotency_mismatch"],
+  ["CONFIRMATION_CLOSED", 409, "confirmation_closed"],
+  ["CONFIRMATION_ACTIVE", 409, "confirmation_active"],
+  ["CONFIRMATION_RENEWAL_COOLDOWN", 429, "renewal_cooldown"],
+  ["CONFIRMATION_RENEWAL_LIMIT", 429, "renewal_limit"],
 ] as const) {
   Deno.test(`maps PostgREST ${code} to HTTP ${status}`, async () => {
     const handler = createRequestCompletionHandler({

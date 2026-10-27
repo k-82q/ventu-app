@@ -109,7 +109,7 @@ export interface MaestroVisit {
   scheduledAt: string;
   slotLabel: string;
   serviceName: string;
-  status: "en_route" | "confirmed";
+  status: "en_route" | "confirmed" | "awaiting_confirmation" | "awaiting_client_signature" | "awaiting_support";
   /** Estado real de la reserva (CAS de `booking-transition`). */
   bookingStatus: BookingStatus;
 }
@@ -222,6 +222,7 @@ export interface AppNotification {
   kind: "booking" | "payment" | "system";
   title: string;
   body: string;
+  deeplink?: string;
   dateLabel: string;
   unread: boolean;
 }
@@ -238,6 +239,8 @@ export interface Booking {
   status: BookingStatus;
   paymentStatus: PaymentStatus;
   confirmationStatus: ConfirmationStatus;
+  /** Señal emitida por backend; sólo orienta la UI, nunca autoriza una mutación. */
+  confirmationExpiresAt?: string;
   /** Texto operativo tipo "Llega en 25 min · Ñuñoa → Providencia". */
   etaNote?: string;
 }

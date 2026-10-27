@@ -149,6 +149,9 @@ export function createBookingTransitionHandler(dependencies: Dependencies = {}) 
 
     const actorId = await authenticate(request);
     if (!actorId) return errorResponse(401, "UNAUTHENTICATED", "Debes iniciar sesión.");
+    if (input.expectedStatus === "in_progress" && input.to === "completion_requested") {
+      return errorResponse(409, "OTP_REQUIRED", "La reserva requiere confirmación OTP del proveedor.");
+    }
 
     try {
       return response({ ok: true, data: await execute({ ...input, actorId }) }, 200);

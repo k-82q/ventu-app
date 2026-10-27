@@ -154,3 +154,19 @@ Deno.test("maps an unknown PostgREST error to a sanitized HTTP 500", async () =>
   assertEquals(JSON.stringify(body).includes("private relation details"), false);
   assertEquals(JSON.stringify(body).includes("private database hint"), false);
 });
+
+Deno.test("does not expose the OTP completion transition through booking-transition", async () => {
+  let called = false;
+  const handler = createBookingTransitionHandler({
+    verifyActor: () => Promise.resolve(ACTOR_ID),
+    transition: () => {
+      called = true;
+      return Promise.resolve(result);
+    },
+  });
+  const response = await handler(request({ bookingId: BOOKING_ID, expectedStatus: "in_progress", to: "completion_requested" }));
+  const body = await response.json();
+  assertEquals(response.status, 409);
+  assertEquals(body.error.code, "OTP_REQUIRED");
+  assertEquals(called, false);
+});

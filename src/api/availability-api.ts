@@ -1,5 +1,6 @@
 import { supabase } from "@/lib/supabase";
 import type { Provider, ResolvedTimeSlot } from "./types";
+import { availabilityRanges } from "./availability-window";
 
 type SlotRow = {
   starts_at: string;
@@ -16,12 +17,6 @@ type SlotRow = {
 
 const DAYS = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"] as const;
 
-function slotRange() {
-  const from = new Date();
-  const to = new Date(from.getTime() + 14 * 24 * 60 * 60 * 1000);
-  return { from: from.toISOString(), to: to.toISOString() };
-}
-
 function mapSlot(row: SlotRow, serviceId: string): ResolvedTimeSlot {
   const start = row.local_start.slice(0, 5);
   const end = row.local_end.slice(0, 5);
@@ -37,8 +32,11 @@ function mapSlot(row: SlotRow, serviceId: string): ResolvedTimeSlot {
   };
 }
 
-async function fetchSlots(providerId: string, serviceId: string): Promise<ResolvedTimeSlot[]> {
-  const range = slotRange();
+async function fetchSlots(
+  providerId: string,
+  serviceId: string,
+  range: { from: string; to: string },
+): Promise<ResolvedTimeSlot[]> {
   const { data, error } = await supabase.rpc("get_provider_slots", {
     p_provider_id: providerId,
     p_service_id: serviceId,
@@ -47,6 +45,14 @@ async function fetchSlots(providerId: string, serviceId: string): Promise<Resolv
   });
   if (error) throw new Error(`Disponibilidad: ${error.message}`);
   return (data ?? []).map((row: unknown) => mapSlot(row as SlotRow, serviceId));
+}
+
+async function fetchSlotsAcross(providerId: string, serviceId: string, days: number) {
+  const slots: ResolvedTimeSlot[] = [];
+  for (const range of availabilityRanges(days)) {
+    slots.push(...await fetchSlots(providerId, serviceId, range));
+  }
+  return slots;
 }
 
 export async function getSlots(providerId: string): Promise<ResolvedTimeSlot[]> {
@@ -60,14 +66,21 @@ export async function getSlots(providerId: string): Promise<ResolvedTimeSlot[]> 
     .maybeSingle();
   if (error) throw new Error(`Servicio: ${error.message}`);
   if (!service) return [];
-  return (await fetchSlots(providerId, service.id)).filter((slot) => slot.available);
+  return (await fetchSlotsAcross(providerId, service.id, 14)).filter((slot) => slot.available);
 }
 
 export async function getNextSlot(
   providerId: string,
   serviceId: string,
 ): Promise<Provider["nextSlot"]> {
-  const slot = (await fetchSlots(providerId, serviceId)).find((item) => item.available);
+  let slots: ResolvedTimeSlot[];
+  try {
+    // Preview only: keep provider search responsive; booking retains 14 days.
+    slots = await fetchSlotsAcross(providerId, serviceId, 7);
+  } catch {
+    return { label: "Sin disponibilidad", today: false };
+  }
+  const slot = slots.find((item) => item.available);
   if (!slot) return { label: "Sin disponibilidad", today: false };
 
   const localDate = new Intl.DateTimeFormat("en-CA", {

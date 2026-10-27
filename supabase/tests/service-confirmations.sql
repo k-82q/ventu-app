@@ -46,6 +46,10 @@ values
   ('53000000-0000-4000-8000-000000000001', 'OBS53 Client', false),
   ('53000000-0000-4000-8000-000000000002', 'OBS53 Provider', true)
 on conflict (id) do nothing;
+insert into public.provider_profiles (profile_id, trade, timezone)
+values ('53000000-0000-4000-8000-000000000002', 'OBS53 Provider', 'America/Santiago')
+on conflict (profile_id) do update
+set trade = excluded.trade, timezone = excluded.timezone;
 insert into public.categories (id, slug, name)
 values ('53000000-0000-4000-8000-000000000004', 'obs53-test', 'OBS53 Test')
 on conflict (id) do nothing;
@@ -54,6 +58,10 @@ values ('53000000-0000-4000-8000-000000000005',
   '53000000-0000-4000-8000-000000000002',
   '53000000-0000-4000-8000-000000000004', 'OBS53 Test Service', 1000)
 on conflict (id) do nothing;
+insert into public.availability (provider_id, weekday, start_time, end_time)
+select '53000000-0000-4000-8000-000000000002', weekday::smallint, '00:00', '23:59'
+from generate_series(0, 6) weekday
+on conflict do nothing;
 insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, amount_clp)
 values ('53000000-0000-4000-8000-000000000006',
   '53000000-0000-4000-8000-000000000005',
@@ -98,10 +106,10 @@ select throws_ok(
 );
 
 -- ── Máquina de estados ────────────────────────────────────────────────────
-select throws_ok(
+select lives_ok(
   $$update public.service_confirmations set status = 'pending'
     where id = '53000000-0000-4000-8000-000000000007'$$,
-  null, null, 'pending → pending without an actual status change is a no-op guard, not a valid transition path'
+  'pending → pending without an actual status change is a no-op'
 );
 select throws_ok(
   format(

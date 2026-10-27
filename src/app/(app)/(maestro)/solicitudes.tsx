@@ -49,7 +49,9 @@ export default function Solicitudes() {
               key={s.id}
               request={s}
               allowedTransitions={permsById.get(s.id)}
-              permissionsReady={!permissions.isPending}
+              permissionsReady={!permissions.isPending && !permissions.isError}
+              permissionsError={permissions.isError}
+              onRetryPermissions={() => { void permissions.refetch(); }}
               pending={respond.isPending && respond.variables?.requestId === s.id}
               onRespond={(action) =>
                 respond.mutate(

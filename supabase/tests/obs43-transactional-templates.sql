@@ -35,6 +35,21 @@ values ('43000000-0000-4000-8000-000000000005',
   '43000000-0000-4000-8000-000000000001',
   '43000000-0000-4000-8000-000000000002', '2031-01-01T00:00:00Z', 'in_progress', 1000)
 on conflict (id) do update set status = 'in_progress';
+insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, status, amount_clp)
+values
+  ('43000000-0000-4000-8000-00000000000a', '43000000-0000-4000-8000-000000000004',
+   '43000000-0000-4000-8000-000000000001', '43000000-0000-4000-8000-000000000002', '2031-01-02T00:00:00Z', 'in_progress', 1000),
+  ('43000000-0000-4000-8000-00000000000b', '43000000-0000-4000-8000-000000000004',
+   '43000000-0000-4000-8000-000000000001', '43000000-0000-4000-8000-000000000002', '2031-01-03T00:00:00Z', 'in_progress', 1000),
+  ('43000000-0000-4000-8000-00000000000c', '43000000-0000-4000-8000-000000000004',
+   '43000000-0000-4000-8000-000000000001', '43000000-0000-4000-8000-000000000002', '2031-01-04T00:00:00Z', 'in_progress', 1000)
+on conflict (id) do update set status = 'in_progress';
+insert into public.service_confirmations (booking_id, code_hash, requested_by, expires_at, status, created_at)
+values ('43000000-0000-4000-8000-00000000000a', repeat('0', 64),
+  '43000000-0000-4000-8000-000000000002', now() - interval '1 minute', 'expired', now() - interval '10 minutes');
+update public.bookings
+set confirmation_status = 'expired'
+where id = '43000000-0000-4000-8000-00000000000a';
 
 -- Keep fixtures and assertions in the pgTAP transaction; the harness rolls it
 -- back, while dblink is reserved for the separate committed race test.
@@ -141,9 +156,21 @@ select is((select body from public.notifications
   'historical delivered notification is redacted without changing its identity'
 );
 
+-- Renewal is allowed only after the server marks the active confirmation expired.
+update public.service_confirmations
+set status = 'expired'
+where id = (select id from obs43_request);
+update public.bookings
+set confirmation_status = 'expired'
+where id = '43000000-0000-4000-8000-000000000005';
+select ok(
+  public.redact_expired_confirmation_notifications((select id from obs43_request)) > 0,
+  'the first confirmation is redacted before renewal'
+);
+
 create temporary table obs43_request2 as
 select * from public.request_service_confirmation(
-  '43000000-0000-4000-8000-000000000005',
+  '43000000-0000-4000-8000-00000000000a',
   '43000000-0000-4000-8000-000000000002',
   '112233', repeat('b', 64), 30, 'obs43-request-2'
 );
@@ -164,7 +191,7 @@ select ok(
 insert into public.notifications (profile_id, kind, title, body, deeplink, outbox_event_id)
 select recipient_id, 'booking', 'Código de confirmación',
   'Comparte este código con tu maestro al terminar el servicio: 112233',
-  '/reserva/43000000-0000-4000-8000-000000000005', id
+  '/reserva/43000000-0000-4000-8000-00000000000a', id
 from public.outbox_events
 where template_key = 'service_confirmation.requested' and channel = 'in_app'
   and payload->>'confirmation_id' = (select id::text from obs43_request2);
@@ -213,7 +240,7 @@ select is(
 
 create temporary table obs43_confirmed as
 select * from public.request_service_confirmation(
-  '43000000-0000-4000-8000-000000000005',
+  '43000000-0000-4000-8000-00000000000b',
   '43000000-0000-4000-8000-000000000002',
   '445566', repeat('d', 64), 30, 'obs43-request-3'
 );
@@ -228,7 +255,7 @@ select is(
 
 create temporary table obs43_locked as
 select * from public.request_service_confirmation(
-  '43000000-0000-4000-8000-000000000005',
+  '43000000-0000-4000-8000-00000000000c',
   '43000000-0000-4000-8000-000000000002',
   '778899', repeat('e', 64), 30, 'obs43-request-4'
 );

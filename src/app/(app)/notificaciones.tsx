@@ -8,14 +8,16 @@
 import React from "react";
 import { ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
+import type { Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Bell, CalendarClock, CreditCard, Info } from "lucide-react-native";
-import { Card, Skeleton, Text } from "@/theme/components.native";
+import { Button, Card, Skeleton, Text } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
 import { radius, space } from "@/theme/tokens";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { useNotifications } from "@/features/account/queries";
+import { useMarkNotificationRead, useNotifications } from "@/features/account/queries";
 import type { AppNotification } from "@/api/types";
+import { notificationDestination } from "@/features/account/notification-navigation";
 
 const ICON = {
   booking: CalendarClock,
@@ -28,6 +30,7 @@ export default function NotificacionesFeed() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const feed = useNotifications();
+  const markRead = useMarkNotificationRead();
   const unread = feed.data?.filter((n) => n.unread).length ?? 0;
 
   return (
@@ -44,12 +47,25 @@ export default function NotificacionesFeed() {
             <Skeleton w="100%" h={78} />
             <Skeleton w="100%" h={78} />
           </>
+        ) : feed.isError ? (
+          <Card style={{ gap: space[2] }}>
+            <Text variant="title">No pudimos cargar las notificaciones</Text>
+            <Text variant="bodySm" tone="muted">Revisa tu conexión e inténtalo nuevamente.</Text>
+            <Button size="sm" variant="outline" onPress={() => feed.refetch()}>Reintentar</Button>
+          </Card>
         ) : feed.data?.length ? (
           feed.data.map((n) => (
             <NotificationCard
               key={n.id}
               n={n}
-              onPress={n.kind === "booking" ? () => router.push({ pathname: "/reserva/[id]", params: { id: "b2" } }) : undefined}
+              onPress={notificationDestination(n.deeplink)
+                ? () => {
+                  const destination = notificationDestination(n.deeplink);
+                  if (!destination) return;
+                  if (n.unread) markRead.mutate(n.id);
+                  router.push(destination as Href);
+                }
+                : undefined}
             />
           ))
         ) : (

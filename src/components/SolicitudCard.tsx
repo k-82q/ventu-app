@@ -16,11 +16,13 @@ interface Props {
   request: JobRequest;
   allowedTransitions: BookingStatus[] | undefined;
   permissionsReady: boolean;
+  permissionsError: boolean;
+  onRetryPermissions: () => void;
   pending: boolean;
   onRespond: (action: "accept" | "reject") => void;
 }
 
-export function SolicitudCard({ request: s, allowedTransitions, permissionsReady, pending, onRespond }: Props) {
+export function SolicitudCard({ request: s, allowedTransitions, permissionsReady, permissionsError, onRetryPermissions, pending, onRespond }: Props) {
   const c = useTheme();
   const canReject = permissionsReady && (allowedTransitions?.includes("rejected") ?? false);
   const canAccept = permissionsReady && (allowedTransitions?.includes("accepted") ?? false);
@@ -43,7 +45,14 @@ export function SolicitudCard({ request: s, allowedTransitions, permissionsReady
           {s.isNew && <StatusBadge tone="success">Nueva</StatusBadge>}
         </View>
       </View>
-      {!permissionsReady ? (
+      {permissionsError ? (
+        <View style={{ gap: space[1] }}>
+          <Text variant="caption" tone="muted">No se pudieron comprobar las acciones disponibles.</Text>
+          <Pressable onPress={onRetryPermissions} accessibilityRole="button">
+            <Text variant="bodySm" style={{ color: c.primary, fontFamily: "Inter-Bold" }}>Reintentar</Text>
+          </Pressable>
+        </View>
+      ) : !permissionsReady ? (
         <Text variant="caption" tone="muted">Comprobando acciones disponibles…</Text>
       ) : !canAccept && !canReject ? (
         <Text variant="caption" tone="muted">Esta solicitud ya no admite acciones.</Text>

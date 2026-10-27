@@ -19,6 +19,15 @@ export const useNotificationPrefs = () =>
 export const useNotifications = () =>
   useQuery({ queryKey: ["notifications"], queryFn: api.getNotifications });
 
+export const useMarkNotificationRead = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.markNotificationRead,
+    retry: false,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications"] }),
+  });
+};
+
 /** Roles de la cuenta con sesión (req. 5.2). Se desactiva sin sesión. */
 export const useUserRoles = () => {
   const userId = useAuth().user?.id;

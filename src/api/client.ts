@@ -62,7 +62,7 @@ export { getPublishedLegalDocuments } from "./legal";
 export type { LegalDocument } from "./legal";
 
 // ── Notificaciones (Supabase) ───────────────────────────────────
-export { getNotifications, getNotificationPrefs } from "./notifications-api";
+export { getNotifications, getNotificationPrefs, markNotificationRead } from "./notifications-api";
 export { createSupportCase, getSupportCase, listSupportCases, getSupportEvidenceUrl } from "./support";
 export type { CaseCategory, SupportCase, SupportCaseSummary } from "./support";
 
@@ -87,10 +87,26 @@ export async function createBooking(input: CreateBookingInput): Promise<Booking>
 
 export interface ConfirmCompletionInput {
   bookingId: string;
+  code: string;
+}
+
+export interface SignCompletionInput {
+  bookingId: string;
   expectedStatus: BookingStatus;
 }
 
-export async function confirmCompletion(input: ConfirmCompletionInput): Promise<Booking> {
+export interface ConfirmCompletionResult {
+  status: "confirmed";
+}
+
+export async function confirmCompletion(input: ConfirmCompletionInput): Promise<ConfirmCompletionResult> {
+  return invokeCommand("confirm-completion", {
+    bookingId: input.bookingId,
+    code: input.code,
+  });
+}
+
+export async function signCompletion(input: SignCompletionInput): Promise<Booking> {
   const result = await invokeCommand("booking-transition", {
     bookingId: input.bookingId,
     expectedStatus: input.expectedStatus,
@@ -125,15 +141,9 @@ export async function startVisit(input: AdvanceVisitInput): Promise<void> {
   });
 }
 
-/**
- * El maestro marca el trabajo como terminado: `in_progress` →
- * `completion_requested`. Libera el pago solo cuando el cliente firme
- * la conformidad (R-04), no aquí.
- */
-export async function requestVisitCompletion(input: AdvanceVisitInput): Promise<void> {
-  await invokeCommand("booking-transition", {
+/** El proveedor solicita un OTP; el backend cambia el estado sólo al validar el código. */
+export async function requestVisitCompletion(input: { bookingId: string }): Promise<void> {
+  await invokeCommand("request-completion", {
     bookingId: input.bookingId,
-    expectedStatus: input.expectedStatus,
-    to: "completion_requested",
   });
 }

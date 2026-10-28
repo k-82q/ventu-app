@@ -34,8 +34,8 @@ export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, StatusLabel> = {
 
 export const CONFIRMATION_STATUS_LABEL: Record<ConfirmationStatus, StatusLabel> = {
   not_requested: { text: "Aún no solicitada", tone: "neutral" },
-  pending: { text: "OTP pendiente", tone: "warning" },
-  confirmed: { text: "OTP confirmado", tone: "success" },
+  pending: { text: "Confirmación pendiente", tone: "warning" },
+  confirmed: { text: "Código verificado", tone: "success" },
   expired: { text: "Vencida", tone: "destructive" },
   blocked_by_case: { text: "Bloqueada por un caso", tone: "destructive" },
 };

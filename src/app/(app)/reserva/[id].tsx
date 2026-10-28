@@ -3,8 +3,8 @@
  * Contratación, pago y confirmación se muestran SEPARADOS
  * (03-arquitectura-objetivo.md): nunca una sola enumeración.
  *
- * Acción central: firmar la conformidad libera el pago retenido al
- * maestro. Es el comando financiero sensible; en producción va por
+ * Acción central: firmar la conformidad registra el cierre del servicio.
+ * El estado financiero se confirma por separado; en producción va por
  * Edge Function idempotente y aquí se confirma en una hoja inferior
  * antes de ejecutarlo, porque es difícil de revertir.
  */
@@ -24,7 +24,7 @@ import { SupportCaseButton } from "@/components/SupportCaseButton";
 import { StickyFooter } from "@/components/StickyFooter";
 import { SignConformitySheet } from "@/components/SignConformitySheet";
 import { PayActionFooter } from "@/components/PayActionFooter";
-import { useBooking, useConfirmCompletion, useRequestNewOtp, useSignCompletion } from "@/features/booking/queries";
+import { useBooking, useConfirmationCode, useConfirmCompletion, useRequestNewOtp, useSignCompletion } from "@/features/booking/queries";
 import { useCheckoutFlow } from "@/features/booking/use-checkout-flow";
 import { useAuth } from "@/providers/AuthProvider";
 import { CommandError } from "@/lib/commands";
@@ -43,6 +43,11 @@ export default function ReservaDetalle() {
   const c = useTheme();
   const { user } = useAuth();
   const booking = useBooking(id);
+  const isClient = booking.data?.clientId === user?.id;
+  const confirmationCode = useConfirmationCode(
+    id,
+    isClient && booking.data?.confirmationStatus === "pending",
+  );
   const confirm = useConfirmCompletion();
   const requestNewOtp = useRequestNewOtp();
   const sign = useSignCompletion();
@@ -102,7 +107,15 @@ export default function ReservaDetalle() {
       <ScreenHeader title="Detalle de la reserva" />
 
       <ScrollView contentContainerStyle={{ padding: space[4], paddingBottom: space[2], gap: space[3] }}>
-        {b ? <BookingDetailBody b={b} otpExpired={otpExpired} signError={sign.isError} /> : <MissingBooking loading={booking.isPending} />}
+        {b ? (
+          <BookingDetailBody
+            b={b}
+            otpExpired={otpExpired}
+            signError={sign.isError}
+            confirmationCode={isClient ? confirmationCode.data : undefined}
+            confirmationCodeUnavailable={isClient && confirmationCode.isError}
+          />
+        ) : <MissingBooking loading={booking.isPending} />}
       </ScrollView>
 
       {b && canProviderConfirm ? (
@@ -145,10 +158,10 @@ export default function ReservaDetalle() {
       ) : b && !isProvider && canSign ? (
         <StickyFooter>
           <Button variant="primary" size="lg" onPress={() => setSheet(true)}>
-            {`Firmar conformidad y liberar $${b.amountClp.toLocaleString("es-CL")}`}
+            Firmar conformidad
           </Button>
           <Text variant="caption" tone="muted">
-            Al firmar confirmas que el trabajo quedó conforme. Esta acción libera el pago.
+            Al firmar confirmas que el trabajo quedó conforme. El estado del pago se mostrará por separado cuando el backend lo confirme.
           </Text>
         </StickyFooter>
       ) : null}
@@ -165,7 +178,6 @@ export default function ReservaDetalle() {
       {b ? (
         <SignConformitySheet
           visible={sheet}
-          amountClp={b.amountClp}
           providerName={b.providerName}
           pending={sign.isPending}
           onConfirm={onSign}
@@ -176,7 +188,19 @@ export default function ReservaDetalle() {
   );
 }
 
-function BookingDetailBody({ b, otpExpired, signError }: { b: LoadedBooking; otpExpired: boolean; signError: boolean }) {
+function BookingDetailBody({
+  b,
+  otpExpired,
+  signError,
+  confirmationCode,
+  confirmationCodeUnavailable,
+}: {
+  b: LoadedBooking;
+  otpExpired: boolean;
+  signError: boolean;
+  confirmationCode?: { code: string; expiresAt: string };
+  confirmationCodeUnavailable: boolean;
+}) {
   const c = useTheme();
   const router = useRouter();
   const firstName = b.providerName.split(" ")[0];
@@ -206,7 +230,10 @@ function BookingDetailBody({ b, otpExpired, signError }: { b: LoadedBooking; otp
           <Text variant="body" style={{ flex: 1, minWidth: 0 }}>{b.addressLine}</Text>
         </Card>
       </View>
-      <CustodyAmountCard amountClp={b.amountClp} released={b.paymentStatus === "released"} providerFirstName={firstName} />
+      <CustodyAmountCard amountClp={b.amountClp} released={b.paymentStatus === "released"} paymentStatus={b.paymentStatus} providerFirstName={firstName} />
+      {b.confirmationStatus === "pending" && !otpExpired && (confirmationCode || confirmationCodeUnavailable) ? (
+        <ConfirmationCodeCard code={confirmationCode} unavailable={confirmationCodeUnavailable} />
+      ) : null}
       <ConformityAlert b={b} otpExpired={otpExpired} />
       {signError ? (
         <VAlert tone="destructive" title="No pudimos firmar la conformidad">
@@ -215,6 +242,37 @@ function BookingDetailBody({ b, otpExpired, signError }: { b: LoadedBooking; otp
       ) : null}
       {b.confirmationStatus !== "confirmed" ? <SupportCaseButton bookingId={b.id} /> : null}
     </>
+  );
+}
+
+function ConfirmationCodeCard({
+  code,
+  unavailable,
+}: {
+  code?: { code: string; expiresAt: string };
+  unavailable: boolean;
+}) {
+  return (
+    <Card style={{ gap: space[2] }}>
+      <Text variant="title">Código de confirmación</Text>
+      {code ? (
+        <>
+          <Text variant="bodySm" tone="muted">
+            Compártelo con tu maestro para confirmar el término del servicio.
+          </Text>
+          <Text variant="display" accessibilityLabel="Código de confirmación de seis dígitos">
+            {code.code}
+          </Text>
+          <Text variant="caption" tone="muted">
+            Vence {new Date(code.expiresAt).toLocaleString("es-CL")}
+          </Text>
+        </>
+      ) : unavailable ? (
+        <Text variant="bodySm" tone="muted">
+          El código no está disponible. Puede haber vencido o ya haber sido confirmado.
+        </Text>
+      ) : null}
+    </Card>
   );
 }
 
@@ -284,7 +342,9 @@ function ConformityAlert({ b, otpExpired }: { b: LoadedBooking; otpExpired: bool
   if (b.status === "completed") {
     return (
       <VAlert tone="success" title="Conformidad firmada">
-        {`Liberamos el pago a ${b.providerName.split(" ")[0]}. Te enviamos la boleta al correo.`}
+        {b.paymentStatus === "released"
+          ? `El backend confirmó el pago liberado a ${b.providerName.split(" ")[0]}.`
+          : "Servicio completado. El backend aún no informa una liberación de pago."}
       </VAlert>
     );
   }
@@ -297,7 +357,7 @@ function ConformityAlert({ b, otpExpired }: { b: LoadedBooking; otpExpired: bool
   }
   if (b.confirmationStatus === "pending") {
     return (
-      <VAlert tone="warning" title="Confirmación OTP pendiente">
+      <VAlert tone="warning" title="Confirmación pendiente">
         El proveedor debe ingresar el código recibido por el cliente antes de habilitar la firma de conformidad.
       </VAlert>
     );
@@ -312,9 +372,8 @@ function ConformityAlert({ b, otpExpired }: { b: LoadedBooking; otpExpired: bool
   if (b.confirmationStatus === "confirmed" &&
       (b.status === "in_progress" || b.status === "completion_requested")) {
     return (
-      <VAlert tone="warning" title="OTP confirmado: falta tu conformidad">
-        Revisa que todo quedó conforme. Al firmar, liberamos el pago retenido; si algo salió mal,
-        abre un caso y el pago queda congelado.
+      <VAlert tone="warning" title="Código verificado: falta tu conformidad">
+        Revisa que todo quedó conforme. La firma registra tu conformidad; el estado del pago se procesa y muestra por separado.
       </VAlert>
     );
   }

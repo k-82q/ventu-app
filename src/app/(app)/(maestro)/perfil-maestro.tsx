@@ -11,6 +11,10 @@ import { Avatar, Card, Credential, Divider, StatusBadge, Text } from "@/theme/co
 import { useTheme } from "@/theme/theme.native";
 import { layout, radius, space } from "@/theme/tokens";
 import { MaestroHeader } from "@/components/MaestroHeader";
+import { useAuth } from "@/providers/AuthProvider";
+import { useUserProfile } from "@/features/account/queries";
+import { useProviderProfile } from "@/features/catalog/queries";
+import { useProviderOnboarding } from "@/features/maestro/queries";
 
 const ROWS = [
   { label: "Servicios publicados", href: "/maestro/servicios" },
@@ -22,6 +26,12 @@ const ROWS = [
 export default function PerfilMaestro() {
   const c = useTheme();
   const router = useRouter();
+  const { user } = useAuth();
+  const profile = useUserProfile();
+  const provider = useProviderProfile(user?.id ?? "");
+  const onboarding = useProviderOnboarding();
+  const providerData = provider.data;
+  const onboardingLabel = onboarding.data?.status === "complete" ? "Completo" : "Pendiente";
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
@@ -29,22 +39,25 @@ export default function PerfilMaestro() {
 
       <ScrollView contentContainerStyle={{ padding: space[4], gap: space[3] }}>
         <Card style={{ flexDirection: "row", alignItems: "center", gap: space[3], padding: space[3] }}>
-          <Avatar initials="RA" size={52} />
+          <Avatar initials={profile.data?.initials ?? providerData?.initials ?? ""} size={52} />
           <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-            <Text variant="title">Rodrigo Aravena</Text>
-            <Text variant="bodySm" tone="muted">Gasfitería · Ñuñoa</Text>
-            <Credential>SEC Clase 3</Credential>
+            <Text variant="title">{profile.data?.name ?? "Tu perfil"}</Text>
+            <Text variant="bodySm" tone="muted">
+              {[providerData?.trade, profile.data?.comuna].filter(Boolean).join(" · ") || "Información del proveedor"}
+            </Text>
+            {providerData?.credential ? <Credential>{providerData.credential}</Credential> : null}
           </View>
         </Card>
 
         <Card style={{ gap: space[2], padding: space[3] }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <Text variant="bodySm" style={{ fontFamily: "Inter-Bold" }}>Onboarding financiero</Text>
-            <StatusBadge tone="success">Completo</StatusBadge>
+            <StatusBadge tone={onboarding.data?.status === "complete" ? "success" : "neutral"}>{onboardingLabel}</StatusBadge>
           </View>
           <Text variant="bodySm" tone="muted">
-            Cuenta verificada para recibir transferencias. Los pagos se liberan
-            tras la firma de conformidad del cliente.
+            {onboarding.data?.status === "complete"
+              ? "La configuración del proveedor está completa. Los estados de pago se muestran sólo cuando el backend confirma la operación."
+              : "Completa la información solicitada para habilitar las funciones disponibles del proveedor."}
           </Text>
         </Card>
 

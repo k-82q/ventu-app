@@ -23,6 +23,7 @@ function deps(requestConfirmation = (_input: RequestConfirmationInput) => Promis
     verifyActor: () => Promise.resolve(ACTOR_ID),
     generateCode: () => SECRET_CODE,
     hash: (input: string) => Promise.resolve(`hash-of-${input}`),
+    encrypt: (input: string) => Promise.resolve(`ciphertext-of-${input}`),
     requestConfirmation,
   };
 }
@@ -45,6 +46,7 @@ Deno.test("forwards the public contract and derives actor from the verified JWT"
   assertEquals(received?.actorId, ACTOR_ID);
   assertEquals(received?.code, SECRET_CODE);
   assertEquals(received?.codeHash, `hash-of-${SECRET_CODE}`);
+  assertEquals(received?.codeCiphertext, `ciphertext-of-${SECRET_CODE}`);
 });
 
 Deno.test("never includes the code in the HTTP response", async () => {

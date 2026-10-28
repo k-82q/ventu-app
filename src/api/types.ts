@@ -35,6 +35,8 @@ export type ConfirmationStatus =
 
 export type OnboardingStatus = "started" | "docs_pending" | "complete";
 
+export type AvailabilityState = "loading" | "available" | "empty" | "error";
+
 export interface ProviderOnboarding {
   status: OnboardingStatus;
   payoutReady: boolean;
@@ -70,10 +72,15 @@ export interface Provider {
   /** Credencial verificable, p. ej. "SEC Clase 3". */
   credential?: string;
   visitPriceClp: number;
+  selectedServiceName?: string;
+  availabilityServiceId?: string;
+  availabilityState?: AvailabilityState;
+  availabilityError?: string;
   nextSlot: { label: string; today: boolean };
 }
 
 export interface ProviderService {
+  id: string;
   name: string;
   priceClp: number;
   note: string;
@@ -229,6 +236,7 @@ export interface AppNotification {
 
 export interface Booking {
   id: string;
+  clientId: string;
   providerId: string;
   providerName: string;
   providerInitials: string;

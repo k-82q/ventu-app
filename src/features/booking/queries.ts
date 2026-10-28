@@ -9,6 +9,21 @@ export const useBooking = (id: string) =>
     queryKey: ["booking", id],
     queryFn: () => api.getBooking(id),
     enabled: !!id,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status && !["completed", "cancelled", "rejected"].includes(status) ? 10000 : false;
+    },
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+  });
+
+export const useConfirmationCode = (bookingId: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ["confirmation-code", bookingId],
+    queryFn: () => api.getConfirmationCode(bookingId),
+    enabled: !!bookingId && enabled,
+    retry: false,
+    refetchOnWindowFocus: false,
   });
 
 /**
@@ -39,6 +54,7 @@ export const useConfirmCompletion = () => {
     onSuccess: (_result, input) => {
       qc.invalidateQueries({ queryKey: ["bookings"] });
       qc.invalidateQueries({ queryKey: ["booking", input.bookingId] });
+      qc.invalidateQueries({ queryKey: ["confirmation-code", input.bookingId] });
       qc.invalidateQueries({ queryKey: ["maestro-visits"] });
     },
   });
@@ -51,6 +67,7 @@ export const useRequestNewOtp = () => {
     retry: false,
     onSuccess: (_result, input) => {
       qc.invalidateQueries({ queryKey: ["booking", input.bookingId] });
+      qc.invalidateQueries({ queryKey: ["confirmation-code", input.bookingId] });
       qc.invalidateQueries({ queryKey: ["maestro-visits"] });
     },
   });

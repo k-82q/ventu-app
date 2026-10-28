@@ -5,20 +5,28 @@
  */
 
 import { Platform } from "react-native";
-import * as Notifications from "expo-notifications";
+import type { EventSubscription, NotificationResponse } from "expo-notifications";
+import { loadNotificationsModule } from "./expo-notifications-runtime";
 
-function readDeeplink(response: Notifications.NotificationResponse): string | undefined {
+function readDeeplink(response: NotificationResponse): string | undefined {
   const data = response.notification.request.content.data as Record<string, unknown> | undefined;
   return typeof data?.deeplink === "string" ? data.deeplink : undefined;
 }
 
 /** Push tocado con la app abierta o en segundo plano. */
-export function addDeepLinkListener(onDeepLink: (deeplink: string) => void): Notifications.EventSubscription | undefined {
+export async function addDeepLinkListener(onDeepLink: (deeplink: string) => void): Promise<EventSubscription | undefined> {
   if (Platform.OS === "web") return undefined;
-  return Notifications.addNotificationResponseReceivedListener((response) => {
-    const deeplink = readDeeplink(response);
-    if (deeplink) onDeepLink(deeplink);
-  });
+  const Notifications = await loadNotificationsModule();
+  if (!Notifications) return undefined;
+  try {
+    return Notifications.addNotificationResponseReceivedListener((response) => {
+      const deeplink = readDeeplink(response);
+      if (deeplink) onDeepLink(deeplink);
+    });
+  } catch (error) {
+    console.warn(`[push] no se pudo suscribir a deep links: ${String(error)}`);
+    return undefined;
+  }
 }
 
 /**
@@ -28,7 +36,14 @@ export function addDeepLinkListener(onDeepLink: (deeplink: string) => void): Not
  */
 export async function consumeInitialDeepLink(): Promise<string | undefined> {
   if (Platform.OS === "web") return undefined;
-  const response = await Notifications.getLastNotificationResponseAsync();
-  await Notifications.clearLastNotificationResponseAsync();
-  return response ? readDeeplink(response) : undefined;
+  const Notifications = await loadNotificationsModule();
+  if (!Notifications) return undefined;
+  try {
+    const response = await Notifications.getLastNotificationResponseAsync();
+    await Notifications.clearLastNotificationResponseAsync();
+    return response ? readDeeplink(response) : undefined;
+  } catch (error) {
+    console.warn(`[push] no se pudo leer el deep link inicial: ${String(error)}`);
+    return undefined;
+  }
 }

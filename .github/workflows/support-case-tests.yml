@@ -4,11 +4,13 @@ on:
   pull_request:
     paths:
       - "supabase/functions/support-case-command/**"
+      - "supabase/functions/support-case-resolve/**"
       - "supabase/functions/cleanup-case-evidence/**"
       - "supabase/functions/tests/support-case-*.test.ts"
       - "supabase/functions/tests/cleanup-case-evidence.test.ts"
       - "supabase/migrations/**"
       - "supabase/tests/obs63-support-case.sql"
+      - "supabase/tests/obs64-support-case-resolution.sql"
       - ".github/workflows/support-case-tests.yml"
   push:
     branches: [master]
@@ -25,11 +27,13 @@ jobs:
         with:
           version: 2.120.0
       - run: npm ci
-      - run: deno test --node-modules-dir=auto --minimum-dependency-age=0 --allow-env --allow-net supabase/functions/tests/support-case-create.test.ts supabase/functions/tests/cleanup-case-evidence.test.ts
+      - run: deno test --node-modules-dir=auto --minimum-dependency-age=0 --allow-env --allow-net supabase/functions/tests/support-case-create.test.ts supabase/functions/tests/support-case-resolve.test.ts supabase/functions/tests/cleanup-case-evidence.test.ts
       - name: Start isolated Supabase database
         run: supabase db start
       - name: Run OBS-63 support case pgTAP suite
         run: supabase test db supabase/tests/obs63-support-case.sql
+      - name: Run OBS-64 support case resolution pgTAP suite
+        run: supabase test db supabase/tests/obs64-support-case-resolution.sql
       - name: Stop isolated Supabase database
         if: always()
         run: supabase stop --no-backup

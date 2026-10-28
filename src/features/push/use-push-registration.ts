@@ -30,9 +30,23 @@ export function usePushRegistration(): void {
   React.useEffect(() => {
     if (!user) return;
     void registerForPushNotifications(user.id);
-    const rotation = addTokenRotationListener(user.id);
-    const response = addDeepLinkListener(openDeepLink);
+    let disposed = false;
+    let rotation: Awaited<ReturnType<typeof addTokenRotationListener>>;
+    let response: Awaited<ReturnType<typeof addDeepLinkListener>>;
+    void addTokenRotationListener(user.id).then((subscription) => {
+      if (disposed) subscription?.remove();
+      else rotation = subscription;
+    }).catch((error: unknown) => {
+      console.warn(`[push] no se pudo inicializar la rotación: ${String(error)}`);
+    });
+    void addDeepLinkListener(openDeepLink).then((subscription) => {
+      if (disposed) subscription?.remove();
+      else response = subscription;
+    }).catch((error: unknown) => {
+      console.warn(`[push] no se pudo inicializar deep links: ${String(error)}`);
+    });
     return () => {
+      disposed = true;
       rotation?.remove();
       response?.remove();
     };

@@ -12,6 +12,7 @@ import { AuthProvider, useAuth } from "@/providers/AuthProvider";
 import { useResetCacheOnSignOut } from "@/features/auth/use-reset-cache-on-sign-out";
 import { usePushRegistration } from "@/features/push/use-push-registration";
 import { Platform, View, useColorScheme } from "react-native";
+import { useAppRealtime } from "@/features/realtime/use-app-realtime";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -57,6 +58,7 @@ function AppGate() {
 function ThemedApp() {
   useResetCacheOnSignOut();
   usePushRegistration();
+  useAppRealtime();
   const system = useColorScheme();
   const { preference } = useThemePreference();
   const mode = preference === "system" ? (system === "dark" ? "dark" : "light") : preference;

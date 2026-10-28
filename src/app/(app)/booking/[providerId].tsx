@@ -8,7 +8,7 @@
 import React from "react";
 import { ScrollView, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Alert as VAlert, Field, Input, SectionHeader, Skeleton, Text } from "@/theme/components.native";
+import { Alert as VAlert, Button, Field, Input, SectionHeader, Skeleton, Text } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
 import { space } from "@/theme/tokens";
 import { ScreenHeader } from "@/components/ScreenHeader";
@@ -23,15 +23,16 @@ import { useAddresses, useProvider, useSlots } from "@/features/catalog/queries"
 import { useCreateBooking } from "@/features/booking/queries";
 import { isPhoneEmpty, phoneError } from "@/features/booking/phone";
 
-const FOOTER_NOTE = "Materiales aparte, se cotizan en terreno · Webpay Plus · boleta al correo";
+const FOOTER_NOTE = "Materiales aparte, se cotizan en terreno · El pago se gestiona por separado";
 
 export default function Reserva() {
-  const { providerId } = useLocalSearchParams<{ providerId: string }>();
+  const { providerId, serviceId } = useLocalSearchParams<{ providerId: string; serviceId?: string }>();
   const c = useTheme();
   const router = useRouter();
+  const [slotDays, setSlotDays] = React.useState(7);
 
-  const provider = useProvider(providerId);
-  const slots = useSlots(providerId);
+  const provider = useProvider(providerId, serviceId);
+  const slots = useSlots(providerId, serviceId, slotDays);
   const addresses = useAddresses();
   const create = useCreateBooking();
 
@@ -42,7 +43,7 @@ export default function Reserva() {
   const address = addresses.data?.[0];
   const slotId = pickedSlotId ?? slots.data?.[0]?.id;
   const slot = slots.data?.find((s) => s.id === slotId);
-  const ready = !!slot && !!address && !isPhoneEmpty(phone) && !phoneError(phone);
+  const ready = !!serviceId && !!slot && !!address && !isPhoneEmpty(phone) && !phoneError(phone);
 
   const onConfirm = () => {
     setTouched(true);
@@ -60,7 +61,7 @@ export default function Reserva() {
       </ScreenHeader>
 
       <ScrollView contentContainerStyle={{ padding: space[4], paddingBottom: space[2], gap: space[3] }}>
-        <ChosenProvider provider={p} onChange={() => router.back()} />
+        <ChosenProvider provider={p} serviceSelected={!!serviceId} onChange={() => router.back()} />
 
         <View style={{ gap: space[2] }}>
           <SectionHeader title="Dirección de la visita" />
@@ -70,17 +71,37 @@ export default function Reserva() {
         <View style={{ gap: space[2] }}>
           <SectionHeader title="Franja horaria" />
           <SlotPicker slots={slots.data ?? []} selectedId={slotId} onSelect={setSlotId} />
+          {slots.isError ? (
+            <VAlert tone="destructive" title="No se pudo consultar la disponibilidad">
+              Intenta ampliar el período cuando la conexión esté disponible.
+            </VAlert>
+          ) : null}
+          {slots.isSuccess && slots.data.length === 0 ? (
+            <VAlert tone="neutral" title="Sin horarios disponibles">
+              No hay franjas reservables en este período.
+            </VAlert>
+          ) : null}
+          {slotDays < 14 ? (
+            <Button
+              variant="outline"
+              size="sm"
+              loading={slots.isPending}
+              onPress={() => setSlotDays((days) => days + 7)}
+            >
+              Ver más fechas
+            </Button>
+          ) : null}
         </View>
 
         <PhoneField value={phone} onChange={setPhone} onBlur={() => setTouched(true)} touched={touched} />
 
         {p ? <PriceSummaryCard amountClp={p.visitPriceClp} /> : null}
 
-        <CustodyNotes providerFirstName={p?.name.split(" ")[0]} failed={create.isError} />
+        <CustodyNotes failed={create.isError} />
       </ScrollView>
 
       <StickyFooter>
-        <PayButton amountClp={p?.visitPriceClp ?? 0} ready={ready} pending={create.isPending} onPress={onConfirm} />
+        <PayButton ready={ready} pending={create.isPending} onPress={onConfirm} />
         <Text variant="caption" tone="muted">{FOOTER_NOTE}</Text>
       </StickyFooter>
     </View>
@@ -118,11 +139,11 @@ function PhoneField({
   );
 }
 
-function CustodyNotes({ providerFirstName, failed }: { providerFirstName: string | undefined; failed: boolean }) {
+function CustodyNotes({ failed }: { failed: boolean }) {
   return (
     <>
       <VAlert tone="neutral" title="Pago en custodia">
-        {`Liberamos el pago a ${providerFirstName ?? "tu maestro"} cuando firmes la conformidad. Garantía de 6 meses.`}
+        La reserva se crea ahora; la conformidad del servicio y el estado del pago se actualizarán por separado.
       </VAlert>
       {failed ? (
         <VAlert tone="destructive" title="No pudimos crear la reserva">
@@ -135,15 +156,18 @@ function CustodyNotes({ providerFirstName, failed }: { providerFirstName: string
 
 type LoadedProvider = NonNullable<ReturnType<typeof useProvider>["data"]>;
 
-function ChosenProvider({ provider: p, onChange }: { provider: LoadedProvider | undefined; onChange: () => void }) {
+function ChosenProvider({ provider: p, serviceSelected, onChange }: { provider: LoadedProvider | undefined; serviceSelected: boolean; onChange: () => void }) {
   if (!p) return <Skeleton w="100%" h={68} />;
   return (
-    <ProviderSummaryCard
-      initials={p.initials}
-      name={p.name}
-      subtitle={p.credential ? `${p.trade} · ${p.credential} vigente` : p.trade}
-      actionLabel="Cambiar"
-      onAction={onChange}
-    />
+    <View style={{ gap: space[2] }}>
+      <ProviderSummaryCard
+        initials={p.initials}
+        name={p.name}
+        subtitle={[p.selectedServiceName, p.trade, p.credential ? `${p.credential} vigente` : undefined].filter(Boolean).join(" · ")}
+        actionLabel="Cambiar"
+        onAction={onChange}
+      />
+      {!serviceSelected ? <VAlert tone="warning" title="Selecciona un servicio">Vuelve al perfil del maestro y elige el servicio que necesitas.</VAlert> : null}
+    </View>
   );
 }

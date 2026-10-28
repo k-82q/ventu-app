@@ -21,7 +21,8 @@ import {
 } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
 import { layout, radius, space } from "@/theme/tokens";
-import { useProviderProfile } from "@/features/catalog/queries";
+import { useProviderAvailability, useProviderProfile } from "@/features/catalog/queries";
+import { getSelectedProviderService } from "@/features/catalog/service-selection";
 
 export default function PerfilMaestro() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -30,6 +31,12 @@ export default function PerfilMaestro() {
   const insets = useSafeAreaInsets();
   const profile = useProviderProfile(id);
   const p = profile.data;
+  const availability = useProviderAvailability(id, p?.availabilityServiceId);
+  const availabilityState = availability.data?.state ?? p?.availabilityState ?? "loading";
+  const nextSlot = availability.data?.nextSlot ?? p?.nextSlot;
+  const [selectedServiceIdState, setSelectedServiceId] = React.useState<string>();
+  const selectedServiceId = selectedServiceIdState;
+  const selectedService = getSelectedProviderService(p?.services ?? [], selectedServiceId);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
@@ -78,19 +85,28 @@ export default function PerfilMaestro() {
                 </Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   {p.credential ? <Credential>{p.credential}</Credential> : null}
-                  {p.nextSlot.today ? <StatusBadge tone="success">Disponible hoy</StatusBadge> : null}
+                  {availabilityState === "available" && nextSlot?.today ? <StatusBadge tone="success">Disponible hoy</StatusBadge> : null}
+                  {availabilityState === "loading" ? <StatusBadge>Consultando</StatusBadge> : null}
+                  {availabilityState === "empty" ? <StatusBadge>Sin horarios</StatusBadge> : null}
+                  {availabilityState === "error" ? <StatusBadge tone="warning">No consultable</StatusBadge> : null}
                 </View>
               </View>
             </View>
 
-            {/* Credencial verificada */}
-            <Card style={{ gap: space[2] + 2, padding: space[3] + 2 }}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
-                <ShieldCheck size={18} color={c.primarySubtleForeground} strokeWidth={2} />
-                <Text variant="bodySm" style={{ fontFamily: "Inter-Bold" }}>Credencial verificada</Text>
-              </View>
-              <Text variant="bodySm" tone="muted">{p.credentialNote}</Text>
-            </Card>
+            {p.credential ? (
+              <Card style={{ gap: space[2] + 2, padding: space[3] + 2 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
+                  <ShieldCheck size={18} color={c.primarySubtleForeground} strokeWidth={2} />
+                  <Text variant="bodySm" style={{ fontFamily: "Inter-Bold" }}>Credencial verificada</Text>
+                </View>
+                <Text variant="bodySm" tone="muted">{p.credentialNote}</Text>
+              </Card>
+            ) : (
+              <Card style={{ gap: space[2], padding: space[3] + 2 }}>
+                <Text variant="bodySm" style={{ fontFamily: "Inter-Bold" }}>Credencial no verificada</Text>
+                <Text variant="bodySm" tone="muted">{p.credentialNote}</Text>
+              </Card>
+            )}
 
             {/* Cifras */}
             <View style={{ flexDirection: "row", gap: space[2] }}>
@@ -121,8 +137,11 @@ export default function PerfilMaestro() {
               <SectionHeader title="Servicios y precios" />
               <Card style={{ padding: 0 }}>
                 {p.services.map((s, i) => (
-                  <View
-                    key={s.name}
+                  <Pressable
+                    key={s.id}
+                    onPress={() => setSelectedServiceId(s.id)}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: selectedServiceId === s.id }}
                     style={{
                       padding: space[3],
                       borderBottomWidth: i < p.services.length - 1 ? 1 : 0,
@@ -130,6 +149,7 @@ export default function PerfilMaestro() {
                       flexDirection: "row",
                       alignItems: "flex-start",
                       gap: space[3],
+                      backgroundColor: selectedServiceId === s.id ? c.primarySubtle : c.card,
                     }}
                   >
                     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -137,7 +157,7 @@ export default function PerfilMaestro() {
                       <Text variant="caption" tone="muted">{s.note}</Text>
                     </View>
                     <Price value={s.priceClp} size={17} />
-                  </View>
+                  </Pressable>
                 ))}
               </Card>
             </View>
@@ -212,13 +232,13 @@ export default function PerfilMaestro() {
         }}
       >
         <View style={{ gap: 1 }}>
-          <Text variant="label" tone="muted" style={{ fontSize: 10 }}>Visita desde</Text>
-          <Price value={p?.visitPriceClp ?? 0} size={20} />
+          <Text variant="label" tone="muted" style={{ fontSize: 10 }}>{selectedService ? "Servicio seleccionado" : "Selecciona un servicio"}</Text>
+          <Price value={selectedService?.priceClp ?? 0} size={20} />
         </View>
         <Pressable
-          onPress={() => router.push({ pathname: "/booking/[providerId]", params: { providerId: id } })}
+          onPress={() => selectedServiceId && router.push({ pathname: "/booking/[providerId]", params: { providerId: id, serviceId: selectedServiceId } })}
           accessibilityRole="button"
-          disabled={!p}
+          disabled={!p || !selectedServiceId}
           style={({ pressed }) => ({
             flex: 1,
             height: 52,
@@ -230,7 +250,7 @@ export default function PerfilMaestro() {
           })}
         >
           <Text variant="body" style={{ color: c.primaryForeground, fontFamily: "Inter-Bold" }}>
-            Reservar {p?.nextSlot.label ?? ""}
+            {selectedServiceId ? `Reservar ${nextSlot?.label ?? ""}` : "Selecciona un servicio"}
           </Text>
         </Pressable>
       </View>

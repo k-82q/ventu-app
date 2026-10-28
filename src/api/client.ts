@@ -2,7 +2,8 @@
  * Cliente API. Lecturas desde Supabase, mutaciones via Edge Functions.
  */
 
-import { invokeCommand } from "@/lib/commands";
+import { CommandError, invokeCommand } from "@/lib/commands";
+import { supabase } from "@/lib/supabase";
 import type { Booking, BookingStatus } from "./types";
 
 // ── Catálogo (Supabase) ─────────────────────────────────────────
@@ -49,7 +50,7 @@ export {
   getMaestroVisits,
   getJobRequests,
 } from "./bookings-api";
-export { getSlots } from "./availability-api";
+export { getNextSlotState, getSlots } from "./availability-api";
 export { getBookingPermissions } from "./booking-permissions";
 export type { BookingPermission } from "./types";
 
@@ -97,6 +98,33 @@ export interface SignCompletionInput {
 
 export interface ConfirmCompletionResult {
   status: "confirmed";
+}
+
+export interface ConfirmationCodeResult {
+  code: string;
+  expiresAt: string;
+}
+
+export async function getConfirmationCode(bookingId: string): Promise<ConfirmationCodeResult> {
+  const { data, error } = await supabase.functions.invoke<{ code?: unknown; expiresAt?: unknown; error?: string }>(
+    "get-confirmation-code",
+    { body: { bookingId } },
+  );
+  if (error) {
+    const status = (error.context as Response | undefined)?.status;
+    const code = status === 403
+      ? "forbidden"
+      : status === 409
+        ? "not_available"
+        : status === 401
+          ? "unauthenticated"
+          : "lookup_failed";
+    throw new CommandError("El código no está disponible.", code);
+  }
+  if (typeof data?.code !== "string" || !/^\d{6}$/.test(data.code) || typeof data.expiresAt !== "string") {
+    throw new CommandError("El código no está disponible.", "not_available");
+  }
+  return { code: data.code, expiresAt: data.expiresAt };
 }
 
 export async function confirmCompletion(input: ConfirmCompletionInput): Promise<ConfirmCompletionResult> {

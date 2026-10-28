@@ -11,11 +11,12 @@
 
 import { Platform } from "react-native";
 import * as Device from "expo-device";
-import * as Notifications from "expo-notifications";
 import Constants from "expo-constants";
+import type { EventSubscription } from "expo-notifications";
 
 import { supabase } from "./supabase";
 import { readPreference, writePreference } from "./device-preferences";
+import { loadNotificationsModule, type NotificationsModule } from "./expo-notifications-runtime";
 
 const TOKEN_PREF_KEY = "ventu.pushToken";
 
@@ -23,7 +24,7 @@ function getProjectId(): string | undefined {
   return Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
 }
 
-async function ensureAndroidChannel(): Promise<void> {
+async function ensureAndroidChannel(Notifications: NotificationsModule): Promise<void> {
   if (Platform.OS !== "android") return;
   await Notifications.setNotificationChannelAsync("default", {
     name: "Ventu",
@@ -31,7 +32,7 @@ async function ensureAndroidChannel(): Promise<void> {
   });
 }
 
-async function fetchExpoToken(): Promise<string | undefined> {
+async function fetchExpoToken(Notifications: NotificationsModule): Promise<string | undefined> {
   const projectId = getProjectId();
   if (!projectId) {
     console.warn("[push] falta extra.eas.projectId en app.json; no se puede obtener el token de Expo.");
@@ -56,14 +57,19 @@ async function upsertToken(profileId: string, token: string): Promise<void> {
 /** Pide permiso si falta, obtiene el token de Expo y lo registra para este perfil. */
 export async function registerForPushNotifications(profileId: string): Promise<void> {
   if (Platform.OS === "web" || !Device.isDevice) return;
+  const Notifications = await loadNotificationsModule();
+  if (!Notifications) return;
+  try {
+    const { status: existing } = await Notifications.getPermissionsAsync();
+    const finalStatus = existing === "granted" ? existing : (await Notifications.requestPermissionsAsync()).status;
+    if (finalStatus !== "granted") return;
 
-  const { status: existing } = await Notifications.getPermissionsAsync();
-  const finalStatus = existing === "granted" ? existing : (await Notifications.requestPermissionsAsync()).status;
-  if (finalStatus !== "granted") return;
-
-  await ensureAndroidChannel();
-  const token = await fetchExpoToken();
-  if (token) await upsertToken(profileId, token);
+    await ensureAndroidChannel(Notifications);
+    const token = await fetchExpoToken(Notifications);
+    if (token) await upsertToken(profileId, token);
+  } catch (error) {
+    console.warn(`[push] no se pudo registrar el token: ${String(error)}`);
+  }
 }
 
 /**
@@ -71,13 +77,22 @@ export async function registerForPushNotifications(profileId: string): Promise<v
  * listo para usar en el callback — se vuelve a pedir con
  * `getExpoPushTokenAsync` para no asumir la forma del payload nativo.
  */
-export function addTokenRotationListener(profileId: string): Notifications.EventSubscription | undefined {
+export async function addTokenRotationListener(profileId: string): Promise<EventSubscription | undefined> {
   if (Platform.OS === "web" || !Device.isDevice) return undefined;
-  return Notifications.addPushTokenListener(() => {
-    void fetchExpoToken().then((token) => {
-      if (token) void upsertToken(profileId, token);
+  const Notifications = await loadNotificationsModule();
+  if (!Notifications) return undefined;
+  try {
+    return Notifications.addPushTokenListener(() => {
+      void fetchExpoToken(Notifications).then((token) => {
+        if (token) void upsertToken(profileId, token);
+      }).catch((error: unknown) => {
+        console.warn(`[push] no se pudo actualizar el token: ${String(error)}`);
+      });
     });
-  });
+  } catch (error) {
+    console.warn(`[push] no se pudo suscribir a la rotación: ${String(error)}`);
+    return undefined;
+  }
 }
 
 /** Borra el token del dispositivo actual. Se llama ANTES de cerrar sesión (necesita el JWT para RLS). */

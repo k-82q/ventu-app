@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import type { Provider, ResolvedTimeSlot } from "./types";
+import type { AvailabilityState, Provider, ResolvedTimeSlot } from "./types";
 import { availabilityRanges } from "./availability-window";
 
 type SlotRow = {
@@ -55,33 +55,33 @@ async function fetchSlotsAcross(providerId: string, serviceId: string, days: num
   return slots;
 }
 
-export async function getSlots(providerId: string): Promise<ResolvedTimeSlot[]> {
-  const { data: service, error } = await supabase
-    .from("services")
-    .select("id")
-    .eq("provider_id", providerId)
-    .eq("is_active", true)
-    .order("price_clp")
-    .limit(1)
-    .maybeSingle();
-  if (error) throw new Error(`Servicio: ${error.message}`);
-  if (!service) return [];
-  return (await fetchSlotsAcross(providerId, service.id, 14)).filter((slot) => slot.available);
+export type AvailabilityPreview = {
+  state: Exclude<AvailabilityState, "loading">;
+  nextSlot: Provider["nextSlot"];
+  error?: string;
+};
+
+function previewError(error: unknown): AvailabilityPreview {
+  return {
+    state: "error",
+    nextSlot: { label: "Disponibilidad temporalmente no consultable", today: false },
+    error: error instanceof Error ? error.message : "Error de disponibilidad",
+  };
 }
 
-export async function getNextSlot(
+export async function getNextSlotState(
   providerId: string,
   serviceId: string,
-): Promise<Provider["nextSlot"]> {
+): Promise<AvailabilityPreview> {
   let slots: ResolvedTimeSlot[];
   try {
-    // Preview only: keep provider search responsive; booking retains 14 days.
     slots = await fetchSlotsAcross(providerId, serviceId, 7);
-  } catch {
-    return { label: "Sin disponibilidad", today: false };
+  } catch (error) {
+    return previewError(error);
   }
+
   const slot = slots.find((item) => item.available);
-  if (!slot) return { label: "Sin disponibilidad", today: false };
+  if (!slot) return { state: "empty", nextSlot: { label: "Sin horarios disponibles", today: false } };
 
   const localDate = new Intl.DateTimeFormat("en-CA", {
     timeZone: slot.timezone,
@@ -91,5 +91,25 @@ export async function getNextSlot(
   }).format(new Date());
   const label = slot.label.replace(/ - .+$/, "");
   const today = slot.localDate === localDate;
-  return { label: today ? `Hoy ${label.slice(4)}` : label, today };
+  return {
+    state: "available",
+    nextSlot: { label: today ? `Hoy ${label.slice(4)}` : label, today },
+  };
+}
+
+export async function getSlots(
+  providerId: string,
+  serviceId: string,
+  days = 7,
+): Promise<ResolvedTimeSlot[]> {
+  let serviceQuery = supabase
+    .from("services")
+    .select("id")
+    .eq("provider_id", providerId)
+    .eq("is_active", true);
+  serviceQuery = serviceQuery.eq("id", serviceId);
+  const { data: service, error } = await serviceQuery.order("price_clp").limit(1).maybeSingle();
+  if (error) throw new Error(`Servicio: ${error.message}`);
+  if (!service) return [];
+  return (await fetchSlotsAcross(providerId, service.id, days)).filter((slot) => slot.available);
 }

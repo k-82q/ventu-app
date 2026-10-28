@@ -513,6 +513,9 @@ export function BottomSheet({
         style={[
           {
             backgroundColor: c.card,
+            width: "100%",
+            maxWidth: 430,
+            alignSelf: "center",
             borderTopLeftRadius: radius.expressive,
             borderTopRightRadius: radius.expressive,
             paddingTop: space[3],

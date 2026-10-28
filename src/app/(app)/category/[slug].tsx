@@ -5,6 +5,7 @@
 
 import React from "react";
 import { Pressable, ScrollView, View } from "react-native";
+import { useQueries } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowLeft, SlidersHorizontal } from "lucide-react-native";
@@ -15,6 +16,7 @@ import { ProviderRow } from "@/components/ProviderRow";
 import { Chip } from "@/components/Chip";
 import { useCategoryBySlug, useProvidersByCategory } from "@/features/catalog/queries";
 import { useUserProfile } from "@/features/account/queries";
+import * as api from "@/api/client";
 
 type SortMode = "rating" | "price";
 
@@ -29,24 +31,60 @@ export default function Resultados() {
   const profile = useUserProfile();
   const comuna = profile.data?.comuna;
 
-  const [onlyToday, setOnlyToday] = React.useState(true);
+  const [onlyToday, setOnlyToday] = React.useState(false);
   const [onlySec, setOnlySec] = React.useState(false);
   const [onlyComuna, setOnlyComuna] = React.useState(false);
   const [sort, setSort] = React.useState<SortMode>("rating");
   const [sheetOpen, setSheetOpen] = React.useState(false);
 
+  const availability = useQueries({
+    queries: (providers.data ?? []).map((provider) => ({
+      queryKey: ["provider-availability", provider.id, provider.availabilityServiceId],
+      queryFn: () => api.getNextSlotState(provider.id, provider.availabilityServiceId!),
+      enabled: !!provider.availabilityServiceId,
+      retry: false,
+      staleTime: 60_000,
+    })),
+  });
+
+  const providerRows = (providers.data ?? []).map((provider, index) => {
+    const query = availability[index];
+    if (query?.isPending) return { ...provider, availabilityState: "loading" as const };
+    if (query?.isError || query?.data?.state === "error") {
+      return {
+        ...provider,
+        availabilityState: "error" as const,
+        availabilityError: query.error instanceof Error ? query.error.message : query.data?.error,
+        nextSlot: query.data?.nextSlot ?? provider.nextSlot,
+      };
+    }
+    if (query?.data) {
+      return {
+        ...provider,
+        availabilityState: query.data.state,
+        nextSlot: query.data.nextSlot,
+      };
+    }
+    return provider;
+  });
+
   const activeCount =
     (onlyToday ? 1 : 0) + (onlySec ? 1 : 0) + (onlyComuna ? 1 : 0) + (sort === "price" ? 1 : 0);
 
   const rows = React.useMemo(() => {
-    let list = providers.data ?? [];
-    if (onlyToday) list = list.filter((p) => p.nextSlot.today);
+    let list = providerRows;
+    if (onlyToday) {
+      list = list.filter((p) =>
+        p.availabilityState !== "empty" &&
+        p.availabilityState !== "available" || p.nextSlot.today,
+      );
+    }
     if (onlySec) list = list.filter((p) => !!p.credential);
     if (onlyComuna && comuna) list = list.filter((p) => p.comuna === comuna);
     return [...list].sort((a, b) =>
       sort === "price" ? a.visitPriceClp - b.visitPriceClp : b.rating - a.rating,
     );
-  }, [providers.data, onlyToday, onlySec, onlyComuna, comuna, sort]);
+  }, [providerRows, onlyToday, onlySec, onlyComuna, comuna, sort]);
 
   return (
     <View style={{ flex: 1, backgroundColor: c.card }}>
@@ -80,7 +118,7 @@ export default function Resultados() {
           <View style={{ gap: 1, minWidth: 0 }}>
             <Text variant="title" accessibilityRole="header">{category.data?.name ?? ""}</Text>
             <Text variant="caption" tone="muted">
-              {comuna ?? "Todo Santiago"} · hoy · {rows.length} maestros
+              {comuna ?? "Todo Santiago"} · {onlyToday ? "hoy" : "próximos días"} · {rows.length} maestros
             </Text>
           </View>
         </View>

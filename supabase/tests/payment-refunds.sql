@@ -1,5 +1,5 @@
 begin;
-select plan(22);
+select plan(29);
 
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at)
 values
@@ -51,10 +51,37 @@ select is((select status::text from public.apply_payment_refund((select id from 
 
 select is((select status::text from public.create_payment_refund('91000000-0000-4000-8000-000000000013', '91000000-0000-4000-8000-000000000001', 'obs61-key-unknown', 10000, 'provider dispute')), 'pending', 'recovery test intent starts pending');
 select is((select status::text from public.claim_payment_refund((select id from public.payment_refunds where idempotency_key = 'obs61-key-unknown'), '91000000-0000-4000-8000-000000000001', 'CAPTURED', 30000)), 'processing', 'recovery test claim is processing');
+reset role;
+create or replace function public.obs61_fail_refund_alert()
+returns trigger language plpgsql as $$
+begin
+  raise exception 'OBS61_ALERT_FAILURE';
+end;
+$$;
+create trigger obs61_fail_refund_alert
+before insert on public.outbox_events
+for each row when (new.template_key = 'payment.refund_unknown')
+execute function public.obs61_fail_refund_alert();
+set role service_role;
 select is((select status::text from public.apply_payment_refund((select id from public.payment_refunds where idempotency_key = 'obs61-key-unknown'), 'unknown', '{}', 'PSP_TIMEOUT', 'timeout', null)), 'unknown', 'unknown result is durable');
+select is((select last_error_code from public.payment_refunds where idempotency_key = 'obs61-key-unknown'), 'PSP_TIMEOUT', 'PSP error evidence is preserved');
+select is((select last_alert_error_code from public.payment_refunds where idempotency_key = 'obs61-key-unknown'), 'REFUND_ALERT_ENQUEUE_FAILED', 'alert enqueue failure is recorded separately from PSP error');
+select is((select count(*)::int from public.outbox_events where source_payment_refund_id = (select id from public.payment_refunds where idempotency_key = 'obs61-key-unknown')), 0, 'failed alert enqueue leaves no misleading outbox row');
+reset role;
+drop trigger obs61_fail_refund_alert on public.outbox_events;
+drop function public.obs61_fail_refund_alert();
+set role service_role;
+select throws_ok($$select public.retry_payment_refund_alert((select id from public.payment_refunds where idempotency_key = 'obs61-key-unknown'), '91000000-0000-4000-8000-000000000002')$$, 'P0001', 'REFUND_ADMIN_REQUIRED', 'non-admin cannot retry a financial alert');
+select is(public.retry_payment_refund_alert((select id from public.payment_refunds where idempotency_key = 'obs61-key-unknown'), '91000000-0000-4000-8000-000000000001'), true, 'admin can recover the failed alert enqueue');
+do $$
+begin
+  perform public.retry_payment_refund_alert((select id from public.payment_refunds where idempotency_key = 'obs61-key-unknown'), '91000000-0000-4000-8000-000000000001');
+end $$;
+select is((select count(*)::int from public.outbox_events where source_payment_refund_id = (select id from public.payment_refunds where idempotency_key = 'obs61-key-unknown') and type = 'payment.refund_reconciliation'), 1, 'unknown refund enqueues one reconciliation alert');
+select is((select count(*)::int from public.outbox_events where source_payment_refund_id = (select id from public.payment_refunds where idempotency_key = 'obs61-key-unknown') and source_event_id is null and recipient_id = '91000000-0000-4000-8000-000000000001' and channel = 'email' and template_key = 'payment.refund_unknown'), 1, 'financial alert uses refund source and worker-supported email template');
 select is((select status::text from public.apply_payment_refund((select id from public.payment_refunds where idempotency_key = 'obs61-key-unknown'), 'succeeded', '{"type":"NULLIFIED","response_code":0,"nullified_amount":10000,"psp_status":"PARTIALLY_NULLIFIED","recovery":true}', null, null, 20000)), 'succeeded', 'unknown can be resolved only with recovery evidence');
 select is((select status::text from public.payments where id = '91000000-0000-4000-8000-000000000013'), 'paid', 'partial refund does not mark the whole payment refunded');
-select is((select count(*)::int from public.payment_audit_events where payment_id = '91000000-0000-4000-8000-000000000013'), 5, 'request, unknown and recovery results are auditable');
+select is((select count(*)::int from public.payment_audit_events where payment_id = '91000000-0000-4000-8000-000000000013'), 7, 'request, unknown, alert recovery and refund results are auditable');
 
 do $$
 begin

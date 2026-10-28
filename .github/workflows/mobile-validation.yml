@@ -1,0 +1,31 @@
+name: Mobile validation
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - "src/**"
+      - "scripts/**"
+      - "tests/**"
+      - "app.json"
+      - "tsconfig.json"
+      - "eslint.config.js"
+      - "package.json"
+      - "package-lock*.json"
+      - ".github/workflows/mobile-validation.yml"
+
+jobs:
+  mobile-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript validation
+        run: node node_modules/typescript/bin/tsc --noEmit
+      - name: Run OTP validation
+        run: node --experimental-strip-types scripts/otp.test.mjs

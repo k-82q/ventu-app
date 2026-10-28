@@ -5,6 +5,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-81 · Confirmación de término del cliente protegida contra consultas OTP
+  en segundo plano, con limpieza en memoria, recuperación manual del código,
+  guardas offline y resultado de soporte basado en `payoutHold`.
 - OBS-75 · Intención de desembolso manual protegida por hold, lock de agregado
   booking, autorización administrativa, idempotencia y auditoría. No llama a
   un PSP de transferencias; la integración automática queda fail-closed. La

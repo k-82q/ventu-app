@@ -20,7 +20,7 @@ export type EvidenceAttempt = {
   fileKeys: (string | undefined)[];
   stagingIds: (string | undefined)[];
   uploaded: boolean[];
-  inFlight?: Promise<string>;
+  inFlight?: Promise<EvidenceCommandResult>;
   stagingExpired?: boolean;
 };
 
@@ -28,6 +28,7 @@ export type EvidenceCommandResult = {
   stagingId?: string;
   signedUploadUrl?: string;
   caseId?: string;
+  payoutHold?: boolean;
 };
 
 export type EvidenceAttemptInput = {
@@ -70,7 +71,7 @@ export function markEvidenceUploaded(attempt: EvidenceAttempt, index: number, ke
   attempt.uploaded[index] = true;
 }
 
-export function runEvidenceAttempt(input: EvidenceAttemptInput, dependencies: EvidenceAttemptDependencies): Promise<string> {
+export function runEvidenceAttempt(input: EvidenceAttemptInput, dependencies: EvidenceAttemptDependencies): Promise<EvidenceCommandResult> {
   if (input.attempt.inFlight) return input.attempt.inFlight;
   if (input.attempt.stagingExpired) return Promise.reject(new Error("La evidencia temporal expiró. Selecciona los archivos nuevamente."));
   const run = (async () => {
@@ -94,7 +95,7 @@ export function runEvidenceAttempt(input: EvidenceAttemptInput, dependencies: Ev
     try {
       const result = await dependencies.command({ action: "create", bookingId: input.bookingId, category: input.category, description: input.description, stagingIds }, input.attempt.idempotencyKey);
       if (!result.caseId) throw new Error("No pudimos crear la incidencia.");
-      return result.caseId;
+      return result;
     } catch (error) {
       if (isStagingExpired(error)) input.attempt.stagingExpired = true;
       throw error;

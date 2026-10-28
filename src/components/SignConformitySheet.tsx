@@ -6,7 +6,7 @@
 import React from "react";
 import { View } from "react-native";
 import { Check } from "lucide-react-native";
-import { BottomSheet, Button, Text } from "@/theme/components.native";
+import { Alert as VAlert, BottomSheet, Button, Text } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
 import { space } from "@/theme/tokens";
 
@@ -14,12 +14,14 @@ export function SignConformitySheet({
   visible,
   providerName,
   pending,
+  error,
   onConfirm,
   onClose,
 }: {
   visible: boolean;
   providerName: string;
   pending: boolean;
+  error?: string;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -30,6 +32,7 @@ export function SignConformitySheet({
         <Text variant="bodySm" tone="muted">
           {`Registrarás la conformidad del servicio de ${providerName}. El estado del pago se actualizará por separado según la respuesta del backend.`}
         </Text>
+        {error ? <VAlert tone="warning" title="No se pudo confirmar">{error}</VAlert> : null}
         <Button variant="primary" size="lg" loading={pending} onPress={onConfirm}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
             {!pending ? <Check size={18} color={c.primaryForeground} strokeWidth={2} /> : null}

@@ -25,7 +25,7 @@ jobs:
         with:
           version: 2.120.0
       - run: npm ci
-      - run: deno test --node-modules-dir=auto --allow-env --allow-net supabase/functions/tests/support-case-create.test.ts supabase/functions/tests/cleanup-case-evidence.test.ts
+      - run: deno test --node-modules-dir=auto --minimum-dependency-age=0 --allow-env --allow-net supabase/functions/tests/support-case-create.test.ts supabase/functions/tests/cleanup-case-evidence.test.ts
       - name: Start isolated Supabase database
         run: supabase db start
       - name: Run OBS-63 support case pgTAP suite

@@ -27,6 +27,10 @@ export const PAYMENT_TEMPLATE_KEYS: Record<string, keyof typeof PAYMENT_COPY> = 
   "payment.released": "released",
 };
 
+export const REFUND_COPY: Record<string, [string, string]> = {
+  unknown: ["Reembolso requiere conciliación", "Un reembolso de pago requiere revisión operativa antes de reintentarse."],
+};
+
 export const CONFIRMATION_TEMPLATE_KEYS: Record<
   string,
   "confirmed" | "expired" | "locked"

@@ -5,6 +5,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-61 · Intentos de reembolso Webpay durables, idempotentes y administrados:
+  monto máximo calculado en DB, lock de concurrencia, total/parcial, resultado
+  desconocido con recuperación por `status`, auditoría append-only y adaptador
+  de payout fail-closed sin proveedor externo configurado. CP-02/03/04 quedan
+  documentados como propuestas pendientes de aprobación comercial.
 - OBS-69 · Código OTP del proveedor en móvil: pegado/autocompletado de seis
   dígitos, confirmación remota sin reintentos ni procesamiento offline y
   derivación a soporte cuando el backend bloquea el código.

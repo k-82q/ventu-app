@@ -24,13 +24,19 @@ jobs:
         with:
           version: 2.120.0
       - run: npm ci
-      - run: deno test --node-modules-dir=auto --minimum-dependency-age=0 --allow-env --allow-net supabase/functions/tests/payment-webhook.test.ts supabase/functions/tests/payment-webhook-ordering.test.ts supabase/functions/tests/payment-checkout.test.ts
+      - run: deno test --node-modules-dir=auto --minimum-dependency-age=0 --allow-env --allow-net supabase/functions/tests/payment-webhook.test.ts supabase/functions/tests/payment-webhook-ordering.test.ts supabase/functions/tests/payment-checkout.test.ts supabase/functions/tests/payment-refund.test.ts
       - name: Start isolated Supabase database
         run: supabase db start
+      - name: Enable pgTAP in isolated database
+        run: supabase db query --local "create extension if not exists pgtap with schema extensions;"
+      - name: Configure pgTAP search path in isolated database
+        run: supabase db query --local "alter database postgres set search_path = public, extensions;"
       - name: Run payment checkout pgTAP suite
         run: supabase test db supabase/tests/payment-checkout.sql
       - name: Run payment event pgTAP suite
         run: supabase test db supabase/tests/payment-events.sql
+      - name: Run payment refund pgTAP suite
+        run: supabase test db supabase/tests/payment-refunds.sql
       - name: Stop isolated Supabase database
         if: always()
         run: supabase stop --no-backup

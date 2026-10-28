@@ -15,6 +15,7 @@ export type PspClient = {
   createOrder(input: { paymentId: string; amountClp: number; buyOrder: string }): Promise<PspOrder>;
   commit(token: string): Promise<PspResult>;
   status(token: string): Promise<PspResult>;
+  refund?(token: string, amountClp: number): Promise<PspResult>;
 };
 
 function required(name: string): string {
@@ -82,5 +83,11 @@ export const webpayClient: PspClient = {
   },
   status(token) {
     return request(`/${encodeURIComponent(token)}`, { method: "GET" });
+  },
+  refund(token, amountClp) {
+    return request(`/${encodeURIComponent(token)}/refunds`, {
+      method: "POST",
+      body: JSON.stringify({ amount: amountClp }),
+    });
   },
 };

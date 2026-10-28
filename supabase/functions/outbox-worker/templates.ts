@@ -2,6 +2,7 @@ import {
   CONFIRMATION_TEMPLATE_KEYS,
   PAYMENT_COPY,
   PAYMENT_TEMPLATE_KEYS,
+  REFUND_COPY,
   STATUS_COPY,
   SUPPORT_COPY,
   SUPPORT_TEMPLATE_KEYS,
@@ -36,6 +37,7 @@ type SupportPayload = {
   status?: unknown;
 };
 type ReconciliationPayload = { report_id?: unknown; divergence_count?: unknown };
+type RefundPayload = { payment_id?: unknown; refund_id?: unknown };
 
 export type NotificationChannel = "in_app" | "email" | "push";
 
@@ -182,6 +184,17 @@ export function renderReconciliationTemplate(
   };
 }
 
+export function renderRefundReconciliationTemplate(
+  templateKey: string,
+  payload: RefundPayload,
+): NotificationTemplate {
+  if (templateKey !== "payment.refund_unknown" || typeof payload.payment_id !== "string" || typeof payload.refund_id !== "string") {
+    throw new Error("INVALID_TEMPLATE_PAYLOAD");
+  }
+  const [title, body] = REFUND_COPY.unknown;
+  return { kind: "system", title, body };
+}
+
 // Claves que el worker puede efectivamente emitir. booking.reminder,
 // payment.* y support.* ya tienen renderer (arriba) pero ningún productor
 // las encola todavía — quedan fuera a propósito hasta que exista uno.
@@ -191,7 +204,8 @@ export function isEmittableTemplate(templateKey: string): boolean {
   return templateKey === "booking.status_changed" ||
     templateKey === "service_confirmation.requested" ||
     templateKey === "payment_reconciliation.divergence" ||
-    templateKey === "support.case_created";
+    templateKey === "support.case_created" ||
+    templateKey === "payment.refund_unknown";
 }
 
 export function renderTemplate(
@@ -208,6 +222,7 @@ export function renderTemplate(
   if (templateKey.startsWith("payment_reconciliation.")) {
     return renderReconciliationTemplate(templateKey, payload);
   }
+  if (templateKey === "payment.refund_unknown") return renderRefundReconciliationTemplate(templateKey, payload);
   if (templateKey.startsWith("payment.")) return renderPaymentTemplate(templateKey, payload);
   if (templateKey.startsWith("support.")) return renderSupportTemplate(templateKey, payload);
   return renderBookingTemplate(templateKey, payload);

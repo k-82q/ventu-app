@@ -8,6 +8,7 @@ import { Chip } from "./Chip";
 import { useCreateSupportCase } from "@/features/support/queries";
 import { createEvidenceAttempt, evidenceError, type EvidenceAttempt, type EvidenceFile } from "@/features/support/evidence";
 import type { CaseCategory } from "@/api/client";
+import type { SupportCaseCreation } from "@/api/support";
 
 const CATEGORIES: { value: CaseCategory; label: string }[] = [
   { value: "absence", label: "No asistió" },
@@ -25,6 +26,7 @@ export function SupportCaseSheet({ visible, bookingId, onClose, onCreated }: { v
   const [files, setFiles] = React.useState<EvidenceFile[]>([]);
   const [pickerError, setPickerError] = React.useState<string>();
   const [touched, setTouched] = React.useState(false);
+  const [created, setCreated] = React.useState<SupportCaseCreation>();
   const ready = description.trim().length > 0 && description.trim().length <= 2000;
 
   const resetAttempt = () => {
@@ -47,7 +49,10 @@ export function SupportCaseSheet({ visible, bookingId, onClose, onCreated }: { v
     if (!ready || create.isPending) return;
     const currentAttempt = attempt.current ?? createEvidenceAttempt(crypto.randomUUID());
     attempt.current = currentAttempt;
-    create.mutate({ bookingId, category, description: description.trim(), files, attempt: currentAttempt }, { onSuccess: onCreated });
+    create.mutate(
+      { bookingId, category, description: description.trim(), files, attempt: currentAttempt },
+      { onSuccess: setCreated },
+    );
   };
 
   return (
@@ -69,7 +74,16 @@ export function SupportCaseSheet({ visible, bookingId, onClose, onCreated }: { v
         {files.map((file, index) => <View key={`${file.name}-${index}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}><Text variant="bodySm" numberOfLines={1} style={{ flex: 1 }}>{file.name}</Text><Button variant="ghost" size="sm" disabled={create.isPending} onPress={() => { resetAttempt(); setFiles((current) => current.filter((_, item) => item !== index)); }}>Quitar</Button></View>)}
         {pickerError ? <VAlert tone="destructive" title="Archivo no válido">{pickerError}</VAlert> : null}
         {create.isError ? <VAlert tone="destructive" title="No pudimos abrir el caso">Revisa tu conexión, los archivos seleccionados y vuelve a intentarlo.</VAlert> : null}
-        <Button variant="primary" size="lg" loading={create.isPending} disabled={!ready} onPress={submit}>{create.isPending ? "Enviando…" : "Abrir caso"}</Button>
+        {created ? (
+          <>
+            <VAlert tone={created.payoutHold ? "warning" : "neutral"} title="Caso creado">
+              {created.payoutHold ? "El pago permanece retenido mientras revisamos el caso." : "Este caso no genera una retención de pago."}
+            </VAlert>
+            <Button variant="primary" size="lg" onPress={() => onCreated(created.caseId)}>Ver caso</Button>
+          </>
+        ) : (
+          <Button variant="primary" size="lg" loading={create.isPending} disabled={!ready} onPress={submit}>{create.isPending ? "Enviando…" : "Abrir caso"}</Button>
+        )}
       </View>
     </BottomSheet>
   );

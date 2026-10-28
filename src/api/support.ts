@@ -31,10 +31,13 @@ type SupportCommandResult = {
   stagingId?: string;
   signedUploadUrl?: string;
   caseId?: string;
+  payoutHold?: boolean;
   case?: SupportCase;
   cases?: SupportCaseSummary[];
   signedUrl?: string;
 };
+
+export type SupportCaseCreation = { caseId: string; payoutHold: boolean };
 
 function command(body: Parameters<typeof invokeCommand<"support-case-command">>[1], idempotencyKey: string) {
   return invokeCommand<"support-case-command", SupportCommandResult>("support-case-command", body, { idempotencyKey });
@@ -63,12 +66,13 @@ export async function createSupportCase(input: {
   description: string;
   files: EvidenceFile[];
   attempt?: EvidenceAttempt;
-}): Promise<string> {
+}): Promise<SupportCaseCreation> {
   const attempt = input.attempt ?? createEvidenceAttempt(crypto.randomUUID());
-  return runEvidenceAttempt({ bookingId: input.bookingId, category: input.category, description: input.description, files: input.files, attempt }, {
+  const result = await runEvidenceAttempt({ bookingId: input.bookingId, category: input.category, description: input.description, files: input.files, attempt }, {
     command: async (body, idempotencyKey) => command(body as Parameters<typeof command>[0], idempotencyKey),
     upload: uploadEvidence,
   });
+  return { caseId: result.caseId!, payoutHold: result.payoutHold === true };
 }
 
 export async function getSupportCase(caseId: string): Promise<SupportCase> {

@@ -35,10 +35,10 @@ export function useCreateSupportCase() {
       attempt?: EvidenceAttempt;
     }) => api.createSupportCase(input),
     retry: false,
-    onSuccess: (caseId) => {
+    onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: SUPPORT_CASES_QUERY_KEY });
       void queryClient.invalidateQueries({
-        queryKey: ["support-case", caseId],
+        queryKey: ["support-case", result.caseId],
       });
     },
   });

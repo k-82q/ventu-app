@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AppState } from "react-native";
+import React from "react";
 import * as api from "@/api/client";
 
 export const useBookings = () =>
@@ -17,14 +19,32 @@ export const useBooking = (id: string) =>
     refetchOnWindowFocus: true,
   });
 
-export const useConfirmationCode = (bookingId: string, enabled: boolean) =>
-  useQuery({
+export const useConfirmationCode = (bookingId: string, enabled: boolean) => {
+  const queryClient = useQueryClient();
+  const [isAppActive, setIsAppActive] = React.useState(AppState.currentState === "active");
+
+  React.useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      const active = state === "active";
+      setIsAppActive(active);
+      if (!active) queryClient.removeQueries({ queryKey: ["confirmation-code", bookingId] });
+    });
+    return () => {
+      subscription.remove();
+      queryClient.removeQueries({ queryKey: ["confirmation-code", bookingId] });
+    };
+  }, [bookingId, queryClient]);
+
+  return useQuery({
     queryKey: ["confirmation-code", bookingId],
     queryFn: () => api.getConfirmationCode(bookingId),
-    enabled: !!bookingId && enabled,
+    enabled: !!bookingId && enabled && isAppActive,
     retry: false,
+    gcTime: 0,
+    refetchOnReconnect: false,
     refetchOnWindowFocus: false,
   });
+};
 
 /**
  * Crear reserva. La acción es explícita del usuario y no se reintenta

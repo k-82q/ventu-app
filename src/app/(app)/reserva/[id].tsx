@@ -55,6 +55,8 @@ export default function ReservaDetalle() {
   const [sheet, setSheet] = React.useState(false);
   const [code, setCode] = React.useState("");
   const [checkingConnection, setCheckingConnection] = React.useState(false);
+  const [signCheckingConnection, setSignCheckingConnection] = React.useState(false);
+  const [signOfflineError, setSignOfflineError] = React.useState(false);
   const [offlineError, setOfflineError] = React.useState(false);
   const [now, setNow] = React.useState(0);
   const b = booking.data;
@@ -77,9 +79,22 @@ export default function ReservaDetalle() {
   const canRenewOtp = isProvider && b?.status === "in_progress" && otpExpired;
   const canPay = b?.paymentStatus === "not_started" && (b.status === "requested" || b.status === "accepted");
 
-  const onSign = () => {
-    if (!b || !canSign || sign.isPending) return;
-    sign.mutate({ bookingId: b.id, expectedStatus: b.status }, { onSuccess: () => setSheet(false) });
+  const onSign = async () => {
+    if (!b || !canSign || sign.isPending || signCheckingConnection) return;
+    setSignOfflineError(false);
+    setSignCheckingConnection(true);
+    try {
+      if (!(await hasInternetConnection())) {
+        setSignOfflineError(true);
+        return;
+      }
+      await sign.mutateAsync({ bookingId: b.id, expectedStatus: b.status });
+      setSheet(false);
+    } catch {
+      // La mutación conserva el error tipado para mostrarlo en el detalle.
+    } finally {
+      setSignCheckingConnection(false);
+    }
   };
 
   const onProviderConfirm = async () => {
@@ -112,8 +127,11 @@ export default function ReservaDetalle() {
             b={b}
             otpExpired={otpExpired}
             signError={sign.isError}
+            signOfflineError={signOfflineError}
             confirmationCode={isClient ? confirmationCode.data : undefined}
             confirmationCodeUnavailable={isClient && confirmationCode.isError}
+            confirmationCodeLoading={confirmationCode.isFetching}
+            onRetryConfirmationCode={() => confirmationCode.refetch()}
           />
         ) : <MissingBooking loading={booking.isPending} />}
       </ScrollView>
@@ -179,7 +197,8 @@ export default function ReservaDetalle() {
         <SignConformitySheet
           visible={sheet}
           providerName={b.providerName}
-          pending={sign.isPending}
+          pending={sign.isPending || signCheckingConnection}
+          error={signOfflineError ? "Necesitas conexión para confirmar la conformidad." : undefined}
           onConfirm={onSign}
           onClose={() => setSheet(false)}
         />
@@ -192,14 +211,20 @@ function BookingDetailBody({
   b,
   otpExpired,
   signError,
+  signOfflineError,
   confirmationCode,
   confirmationCodeUnavailable,
+  confirmationCodeLoading,
+  onRetryConfirmationCode,
 }: {
   b: LoadedBooking;
   otpExpired: boolean;
   signError: boolean;
+  signOfflineError: boolean;
   confirmationCode?: { code: string; expiresAt: string };
   confirmationCodeUnavailable: boolean;
+  confirmationCodeLoading: boolean;
+  onRetryConfirmationCode: () => Promise<unknown>;
 }) {
   const c = useTheme();
   const router = useRouter();
@@ -232,7 +257,12 @@ function BookingDetailBody({
       </View>
       <CustodyAmountCard amountClp={b.amountClp} released={b.paymentStatus === "released"} paymentStatus={b.paymentStatus} providerFirstName={firstName} />
       {b.confirmationStatus === "pending" && !otpExpired && (confirmationCode || confirmationCodeUnavailable) ? (
-        <ConfirmationCodeCard code={confirmationCode} unavailable={confirmationCodeUnavailable} />
+        <ConfirmationCodeCard
+          code={confirmationCode}
+          unavailable={confirmationCodeUnavailable}
+          loading={confirmationCodeLoading}
+          onRetry={onRetryConfirmationCode}
+        />
       ) : null}
       <ConformityAlert b={b} otpExpired={otpExpired} />
       {signError ? (
@@ -240,7 +270,12 @@ function BookingDetailBody({
           Revisa tu conexión y vuelve a intentarlo. No se liberó ningún pago.
         </VAlert>
       ) : null}
-      {b.confirmationStatus !== "confirmed" ? <SupportCaseButton bookingId={b.id} /> : null}
+      {signOfflineError ? (
+        <VAlert tone="warning" title="Sin conexión">
+          Necesitas conexión para confirmar la conformidad. No se completó la reserva.
+        </VAlert>
+      ) : null}
+      {b.confirmationStatus !== "confirmed" || (b.status === "completion_requested" && b.confirmationStatus === "confirmed") ? <SupportCaseButton bookingId={b.id} /> : null}
     </>
   );
 }
@@ -248,9 +283,13 @@ function BookingDetailBody({
 function ConfirmationCodeCard({
   code,
   unavailable,
+  loading,
+  onRetry,
 }: {
   code?: { code: string; expiresAt: string };
   unavailable: boolean;
+  loading: boolean;
+  onRetry: () => Promise<unknown>;
 }) {
   return (
     <Card style={{ gap: space[2] }}>
@@ -268,9 +307,14 @@ function ConfirmationCodeCard({
           </Text>
         </>
       ) : unavailable ? (
-        <Text variant="bodySm" tone="muted">
-          El código no está disponible. Puede haber vencido o ya haber sido confirmado.
-        </Text>
+        <>
+          <Text variant="bodySm" tone="muted">
+            El código no está disponible. Puede haber vencido o ya haber sido confirmado.
+          </Text>
+          <Button variant="outline" size="sm" loading={loading} onPress={() => void onRetry()}>
+            Actualizar código
+          </Button>
+        </>
       ) : null}
     </Card>
   );

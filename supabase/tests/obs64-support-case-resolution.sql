@@ -35,7 +35,8 @@ values
   ('64000000-0000-4000-8000-000000000008', '64000000-0000-4000-8000-000000000003', '64000000-0000-4000-8000-000000000001', 'quality', 'Refund requerido', 'OBS64 refund', true),
   ('64000000-0000-4000-8000-000000000009', '64000000-0000-4000-8000-000000000003', '64000000-0000-4000-8000-000000000001', 'security', 'Bloqueo preventivo', 'OBS64 security', true),
   ('64000000-0000-4000-8000-000000000010', '64000000-0000-4000-8000-000000000003', '64000000-0000-4000-8000-000000000001', 'quality', 'Liberación pendiente', 'OBS64 release', true),
-  ('64000000-0000-4000-8000-000000000011', '64000000-0000-4000-8000-000000000003', '64000000-0000-4000-8000-000000000001', 'quality', 'Refund confirmado', 'OBS64 success', true)
+  ('64000000-0000-4000-8000-000000000011', '64000000-0000-4000-8000-000000000003', '64000000-0000-4000-8000-000000000001', 'quality', 'Refund confirmado', 'OBS64 success', true),
+  ('64000000-0000-4000-8000-000000000012', '64000000-0000-4000-8000-000000000003', '64000000-0000-4000-8000-000000000001', 'quality', 'Cancelación o reprogramación pendiente', 'OBS64 catálogo quality', true)
 on conflict (id) do nothing;
 
 select throws_ok($$select * from public.resolve_support_case('64000000-0000-4000-8000-000000000007', '64000000-0000-4000-8000-000000000004', 'no_action', ' ', 'resolved', null, 'obs64-empty')$$, 'P0001', 'INVALID_INPUT', 'resolution reason is required');
@@ -75,8 +76,8 @@ select is((select count(*)::int from public.payment_refunds where payment_id = '
 select is((select count(*)::int from public.support_case_audit_events where case_id = '64000000-0000-4000-8000-000000000011'), 2, 'successful resolution attempts remain auditable');
 select throws_ok($$select * from public.resolve_support_case('64000000-0000-4000-8000-000000000009', '64000000-0000-4000-8000-000000000004', 'preventive_block', 'Contención', 'under_review', null, 'obs64-preventive')$$, 'P0001', 'CASE_ACTION_NOT_IMPLEMENTED', 'preventive block is not marked executed');
 select throws_ok($$select * from public.resolve_support_case('64000000-0000-4000-8000-000000000009', '64000000-0000-4000-8000-000000000004', 'keep_payout_hold', 'Mantener retenido', 'under_review', null, 'obs64-hold')$$, 'P0001', 'CASE_ACTION_NOT_IMPLEMENTED', 'hold action is not marked executed');
-select throws_ok($$select * from public.resolve_support_case('64000000-0000-4000-8000-000000000009', '64000000-0000-4000-8000-000000000004', 'cancel_booking', 'Cancelar', 'resolved', null, 'obs64-cancel')$$, 'P0001', 'CASE_ACTION_NOT_IMPLEMENTED', 'cancel booking is not marked executed');
-select throws_ok($$select * from public.resolve_support_case('64000000-0000-4000-8000-000000000009', '64000000-0000-4000-8000-000000000004', 'reschedule', 'Reprogramar', 'resolved', null, 'obs64-reschedule')$$, 'P0001', 'CASE_ACTION_NOT_IMPLEMENTED', 'reschedule is not marked executed');
+select throws_ok($$select * from public.resolve_support_case('64000000-0000-4000-8000-000000000012', '64000000-0000-4000-8000-000000000004', 'cancel_booking', 'Cancelar', 'resolved', null, 'obs64-cancel')$$, 'P0001', 'CASE_ACTION_NOT_IMPLEMENTED', 'cancel booking is not marked executed');
+select throws_ok($$select * from public.resolve_support_case('64000000-0000-4000-8000-000000000012', '64000000-0000-4000-8000-000000000004', 'reschedule', 'Reprogramar', 'resolved', null, 'obs64-reschedule')$$, 'P0001', 'CASE_ACTION_NOT_IMPLEMENTED', 'reschedule is not marked executed');
 select throws_ok($$select * from public.resolve_support_case('64000000-0000-4000-8000-000000000010', '64000000-0000-4000-8000-000000000004', 'release_payout', 'Liberar', 'resolved', null, 'obs64-release')$$, 'P0001', 'FINANCIAL_ACTION_UNAVAILABLE', 'release payout remains fail-closed');
 
 select * from finish();

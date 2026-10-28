@@ -405,6 +405,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   de almacenamiento (P-16).
 
 ### Fixed
+- OBS-64 · Las resoluciones administrativas de incidencias ahora validan el
+  catálogo y el rol, persisten motivo, operación financiera idempotente y
+  auditoría, y mantienen abierto el caso mientras un refund no esté confirmado.
 - OBS-76 · `payment-reconcile` (recién mergeado) quedó escrito contra el
   esquema viejo de `payments`: consultaba `psp_token`/`amount_clp`,
   columnas que OBS-50 (20261012000100, Sprint 4) ya había reemplazado por

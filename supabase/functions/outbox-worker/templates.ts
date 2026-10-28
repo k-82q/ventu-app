@@ -75,21 +75,8 @@ export function renderServiceConfirmationByChannel(
 ): NotificationTemplate {
   const deeplink = bookingLink(payload.booking_id);
   confirmationPayload(payload);
-  if (channel === "in_app") {
-    if (
-      typeof payload.code !== "string" ||
-      !/^\d{6}$/.test(payload.code) ||
-      Date.parse(String(payload.expires_at)) <= Date.now()
-    ) {
-      throw new Error("INVALID_TEMPLATE_PAYLOAD");
-    }
-    return {
-      kind: "booking",
-      title: "Código de confirmación",
-      body: `Comparte este código con tu maestro al terminar el servicio: ${payload.code}`,
-      deeplink,
-    };
-  }
+  // El código se consulta en una función autenticada por el cliente dueño;
+  // jamás se renderiza desde outbox, email o push.
   if (Object.prototype.hasOwnProperty.call(payload, "code")) {
     throw new Error("INVALID_TEMPLATE_PAYLOAD");
   }

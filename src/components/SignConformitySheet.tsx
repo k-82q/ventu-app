@@ -1,6 +1,6 @@
 /**
- * Hoja inferior que confirma la firma de conformidad antes de liberar
- * el pago: es el comando financiero sensible y no se puede deshacer.
+ * Hoja inferior que confirma la firma de conformidad. El pago se informa
+ * aparte y sólo después de que el backend confirme su estado.
  */
 
 import React from "react";
@@ -12,14 +12,12 @@ import { space } from "@/theme/tokens";
 
 export function SignConformitySheet({
   visible,
-  amountClp,
   providerName,
   pending,
   onConfirm,
   onClose,
 }: {
   visible: boolean;
-  amountClp: number;
   providerName: string;
   pending: boolean;
   onConfirm: () => void;
@@ -30,13 +28,13 @@ export function SignConformitySheet({
     <BottomSheet visible={visible} onClose={onClose} title="Firmar la conformidad">
       <View style={{ gap: space[3] }}>
         <Text variant="bodySm" tone="muted">
-          {`Liberaremos $${amountClp.toLocaleString("es-CL")} CLP a ${providerName}. Solo hazlo si el trabajo quedó conforme; después no se puede deshacer.`}
+          {`Registrarás la conformidad del servicio de ${providerName}. El estado del pago se actualizará por separado según la respuesta del backend.`}
         </Text>
         <Button variant="primary" size="lg" loading={pending} onPress={onConfirm}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: space[2] }}>
             {!pending ? <Check size={18} color={c.primaryForeground} strokeWidth={2} /> : null}
             <Text variant="body" style={{ color: c.primaryForeground, fontFamily: "Inter-Bold" }}>
-              {pending ? "Liberando…" : "Confirmo, liberar el pago"}
+              {pending ? "Guardando…" : "Confirmar conformidad"}
             </Text>
           </View>
         </Button>

@@ -11,11 +11,19 @@ Deno.test("renderTemplate dispatches service_confirmation.* to its own renderer"
   const template = renderServiceConfirmationByChannel("in_app", {
     booking_id: BOOKING_ID,
     confirmation_id: "52000000-0000-4000-8000-000000000002",
-    code: "918273",
     expires_at: "2031-06-01T15:30:00.000Z",
   });
   assertEquals(template.deeplink, `/reserva/${BOOKING_ID}`);
-  assert(template.body.includes("918273"));
+  assertEquals(template.body, "Tienes una confirmación pendiente. Abre la app para continuar.");
+});
+
+Deno.test("rejects confirmation payloads that contain a code", () => {
+  assertThrows(() => renderServiceConfirmationByChannel("in_app", {
+    booking_id: BOOKING_ID,
+    confirmation_id: "52000000-0000-4000-8000-000000000002",
+    code: "918273",
+    expires_at: "2031-06-01T15:30:00.000Z",
+  }));
 });
 
 Deno.test("renders OTP-free service confirmation notices for email and push", () => {

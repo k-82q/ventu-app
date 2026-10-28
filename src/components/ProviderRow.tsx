@@ -13,6 +13,15 @@ import type { Provider } from "@/api/types";
 
 export function ProviderRow({ provider, onPress }: { provider: Provider; onPress: () => void }) {
   const c = useTheme();
+  const state = provider.availabilityState ?? "available";
+  const statusLabel = state === "loading"
+    ? "Consultando"
+    : state === "error"
+      ? "No consultable"
+      : state === "empty"
+        ? "Sin horarios"
+        : provider.nextSlot.today ? "Hoy" : "Próximo";
+  const statusTone = state === "error" ? "warning" : state === "available" && provider.nextSlot.today ? "success" : "neutral";
   return (
     <Pressable
       onPress={onPress}
@@ -45,8 +54,8 @@ export function ProviderRow({ provider, onPress }: { provider: Provider; onPress
         <Text variant="caption" tone="muted" style={{ fontVariant: ["tabular-nums"] }}>
           {provider.nextSlot.label}
         </Text>
-        <StatusBadge tone={provider.nextSlot.today ? "success" : "neutral"}>
-          {provider.nextSlot.today ? "Hoy" : "Mañana"}
+        <StatusBadge tone={statusTone}>
+          {statusLabel}
         </StatusBadge>
       </View>
     </Pressable>

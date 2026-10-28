@@ -65,10 +65,10 @@ export const providerProfiles: Record<string, Omit<ProviderProfile, keyof Provid
       "Instalador SEC Clase 3 vigente, validado contra el registro de la SEC el 2 de septiembre de 2026. Emite boleta de honorarios.",
     stats: { services: 128, yearsActive: 9, punctuality: "96%" },
     services: [
-      { name: "Visita diagnóstica", priceClp: 32000, note: "Se descuenta del trabajo si lo tomas" },
-      { name: "Filtración y cambio de flexibles", priceClp: 28000, note: "Garantía de 6 meses" },
-      { name: "Destape de desagüe con máquina", priceClp: 36000, note: "Garantía de 6 meses" },
-      { name: "Cambio de calefont y regulación", priceClp: 52000, note: "Sin incluir el equipo" },
+      { id: "mock-service-1", name: "Visita diagnóstica", priceClp: 32000, note: "Se descuenta del trabajo si lo tomas" },
+      { id: "mock-service-2", name: "Filtración y cambio de flexibles", priceClp: 28000, note: "Garantía de 6 meses" },
+      { id: "mock-service-3", name: "Destape de desagüe con máquina", priceClp: 36000, note: "Garantía de 6 meses" },
+      { id: "mock-service-4", name: "Cambio de calefont y regulación", priceClp: 52000, note: "Sin incluir el equipo" },
     ],
     photoCount: 0,
     reviews: [
@@ -248,6 +248,7 @@ export const notifications: AppNotification[] = [
 export const initialBookings: Booking[] = [
   {
     id: "b1",
+    clientId: "demo-client",
     providerId: "p1",
     providerName: "Rodrigo Aravena",
     providerInitials: "RA",
@@ -262,6 +263,7 @@ export const initialBookings: Booking[] = [
   },
   {
     id: "b2",
+    clientId: "demo-client",
     providerId: "p2",
     providerName: "Camila Fuentes",
     providerInitials: "CF",

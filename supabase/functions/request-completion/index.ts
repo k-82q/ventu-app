@@ -1,16 +1,17 @@
 // OBS-62: el proveedor pide confirmar el término de un servicio in_progress.
-// Genera un código de 6 dígitos con CSPRNG, guarda solo su hash, y responde
-// sin el código — sale del backend solo dentro de la notificación al cliente
-// (ver la RPC request_service_confirmation).
+// Genera un código de 6 dígitos con CSPRNG, guarda su hash y una copia cifrada
+// para la lectura autenticada del cliente; nunca lo envía al outbox.
 
 import { createClient } from "npm:@supabase/supabase-js@2.117.2";
 import { generateSixDigitCode, sha256Hex } from "../confirmation-codes/crypto.ts";
+import { encryptConfirmationCode } from "../confirmation-codes/secure-code.ts";
 
 export type RequestConfirmationInput = {
   bookingId: string;
   actorId: string;
   code: string;
   codeHash: string;
+  codeCiphertext: string;
   ttlMinutes: number;
   idempotencyKey: string;
 };
@@ -24,13 +25,14 @@ type Dependencies = {
   verifyActor?: (request: Request) => Promise<string | null>;
   generateCode?: () => string;
   hash?: (input: string) => Promise<string>;
+  encrypt?: (code: string) => Promise<string>;
   requestConfirmation?: (input: RequestConfirmationInput) => Promise<RequestConfirmationResult>;
 };
 
 const DEFAULT_TTL_MINUTES = 30;
 const IDENTITY_FIELDS = [
   "actorId", "actor_id", "p_actor_id", "userId", "user_id",
-  "providerId", "provider_id", "roles", "role", "code", "codeHash",
+  "providerId", "provider_id", "roles", "role", "code", "codeHash", "codeCiphertext",
 ];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const corsHeaders = {
@@ -106,11 +108,11 @@ function adminClient() {
 }
 
 async function requestConfirmation(input: RequestConfirmationInput): Promise<RequestConfirmationResult> {
-  const { data, error } = await adminClient().rpc("request_service_confirmation", {
+  const { data, error } = await adminClient().rpc("request_service_confirmation_secure", {
     p_booking_id: input.bookingId,
     p_actor_id: input.actorId,
-    p_code: input.code,
     p_code_hash: input.codeHash,
+    p_code_ciphertext: input.codeCiphertext,
     p_ttl_minutes: input.ttlMinutes,
     p_idempotency_key: input.idempotencyKey,
   });
@@ -124,6 +126,8 @@ export function createRequestCompletionHandler(dependencies: Dependencies = {}) 
   const authenticate = dependencies.verifyActor ?? verifyActor;
   const generateCode = dependencies.generateCode ?? generateSixDigitCode;
   const hash = dependencies.hash ?? sha256Hex;
+  const encrypt = dependencies.encrypt ?? ((code: string) =>
+    encryptConfirmationCode(code, Deno.env.get("CONFIRMATION_CODE_ENCRYPTION_KEY") ?? ""));
   const execute = dependencies.requestConfirmation ?? requestConfirmation;
 
   return async (request: Request): Promise<Response> => {
@@ -142,6 +146,12 @@ export function createRequestCompletionHandler(dependencies: Dependencies = {}) 
 
     const code = generateCode();
     const codeHash = await hash(code);
+    let codeCiphertext: string;
+    try {
+      codeCiphertext = await encrypt(code);
+    } catch {
+      return errorResponse(503, "request_unavailable");
+    }
 
     try {
       const result = await execute({
@@ -149,6 +159,7 @@ export function createRequestCompletionHandler(dependencies: Dependencies = {}) 
         actorId,
         code,
         codeHash,
+        codeCiphertext,
         ttlMinutes: ttlMinutes(),
         idempotencyKey: request.headers.get("Idempotency-Key") ?? "",
       });

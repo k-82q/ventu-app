@@ -4,10 +4,14 @@
  */
 
 import { supabase } from "@/lib/supabase";
-import { getNextSlot } from "./availability-api";
 import type { Provider, ProviderProfile, Review } from "./types";
 
 type Row = Record<string, unknown>;
+
+const PENDING_AVAILABILITY = {
+  label: "Consultando disponibilidad",
+  today: false,
+} as const;
 
 const toInitials = (name: string): string =>
   name.split(" ").slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
@@ -38,6 +42,8 @@ function toProvider(
     reviewCount: (pp.rating_count as number) ?? 0,
     credential: credLabel(creds),
     visitPriceClp: priceClp,
+    availabilityServiceId: undefined,
+    availabilityState: "loading",
     nextSlot: slot,
   };
 }
@@ -51,7 +57,7 @@ function buildProfileDetail(
   const minPrice = svcs[0] ? Number(svcs[0].price_clp) : 0;
   const comuna = pp.comunas as Row | null;
   const credentialNote = verified
-    ? `Instalador ${label} vigente${verified.verified_at ? `, validado el ${new Date(verified.verified_at as string).toLocaleDateString("es-CL")}` : ""}. Emite boleta de honorarios.`
+    ? `Credencial ${label} vigente${verified.verified_at ? `, validada el ${new Date(verified.verified_at as string).toLocaleDateString("es-CL")}` : ""}.`
     : "Sin credencial verificada aún.";
   const reviews: Review[] = revData.map((r) => {
     const client = r.profiles as Row | null;
@@ -76,6 +82,7 @@ function buildProfileDetail(
       punctuality: pp.punctuality_pct != null ? `${pp.punctuality_pct}%` : "—",
     },
     services: svcs.map((s) => ({
+      id: s.id as string,
       name: s.title as string, priceClp: Number(s.price_clp),
       note: (s.warranty_months as number) > 0 ? `Garantía de ${s.warranty_months} meses` : "",
     })),
@@ -115,10 +122,10 @@ async function providersByIds(
     const pid = p.id as string;
     const pp = p.provider_profiles as unknown as Row;
     const service = minServices.get(pid)!;
-    return toProvider(
-      p, pp, service.price,
-      await getNextSlot(pid, service.id), p.provider_credentials as Row[],
-    );
+    return {
+      ...toProvider(p, pp, service.price, PENDING_AVAILABILITY, p.provider_credentials as Row[]),
+      availabilityServiceId: service.id,
+    };
   }));
 }
 
@@ -175,23 +182,29 @@ export async function searchProviders(query: string): Promise<Provider[]> {
   return providersByIds([...minServices.keys()], minServices);
 }
 
-export async function getProvider(id: string): Promise<Provider | undefined> {
+export async function getProvider(id: string, serviceId?: string): Promise<Provider | undefined> {
   const { data: p, error } = await supabase
     .from("profiles").select(PROF_SEL).eq("id", id).maybeSingle();
   if (error) throw new Error(`Proveedor: ${error.message}`);
   if (!p) return undefined;
 
-  const svcRes = await supabase.from("services").select("id, price_clp")
-    .eq("provider_id", id).eq("is_active", true).order("price_clp").limit(1);
+  let svcQuery = supabase.from("services").select("id, title, price_clp")
+    .eq("provider_id", id).eq("is_active", true);
+  if (serviceId) svcQuery = svcQuery.eq("id", serviceId);
+  const svcRes = await svcQuery.order("price_clp").limit(1);
   if (svcRes.error) throw new Error(`Servicios: ${svcRes.error.message}`);
 
   const pp = p.provider_profiles as unknown as Row;
   const service = svcRes.data?.[0];
-  return toProvider(
+  const result = toProvider(
     p, pp, service ? Number(service.price_clp) : 0,
-    service ? await getNextSlot(id, service.id) : { label: "Sin disponibilidad", today: false },
+    PENDING_AVAILABILITY,
     p.provider_credentials as Row[],
   );
+  result.availabilityServiceId = service?.id;
+  result.availabilityState = service ? "loading" : "empty";
+  if (!service) result.nextSlot = { label: "Sin horarios disponibles", today: false };
+  return service ? { ...result, selectedServiceName: service.title as string } : result;
 }
 
 export async function getProviderProfile(
@@ -212,11 +225,13 @@ export async function getProviderProfile(
   if (revRes.error) throw new Error(`Reseñas: ${revRes.error.message}`);
   const firstService = svcRes.data?.[0];
 
-  return buildProfileDetail(
+  const result = buildProfileDetail(
     p, p.provider_profiles as unknown as Row, p.provider_credentials as Row[],
     svcRes.data ?? [], revRes.data ?? [],
-    firstService
-      ? await getNextSlot(id, firstService.id)
-      : { label: "Sin disponibilidad", today: false },
+    PENDING_AVAILABILITY,
   );
+  result.availabilityServiceId = firstService?.id as string | undefined;
+  result.availabilityState = firstService ? "loading" : "empty";
+  if (!firstService) result.nextSlot = { label: "Sin horarios disponibles", today: false };
+  return result;
 }

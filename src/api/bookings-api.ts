@@ -32,7 +32,7 @@ const toInitials = (name: string): string =>
   name.split(" ").slice(0, 2).map((w) => w[0]?.toUpperCase() ?? "").join("");
 
 const BOOKING_SELECT = `
-  id, provider_id, scheduled_at, status, payment_status,
+  id, client_id, provider_id, scheduled_at, status, payment_status,
   confirmation_status, confirmation_expires_at, amount_clp, notes,
   services(title),
   provider:profiles!bookings_provider_id_fkey(full_name, provider_profiles(trade, timezone)),
@@ -48,6 +48,7 @@ function mapBooking(r: Row): Booking {
   const providerName = (provider?.full_name as string) ?? "Proveedor";
   return {
     id: r.id as string,
+    clientId: r.client_id as string,
     providerId: r.provider_id as string,
     providerName,
     providerInitials: toInitials(providerName),

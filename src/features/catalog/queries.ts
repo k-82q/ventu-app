@@ -25,10 +25,10 @@ export const useProvidersByCategory = (slug: string) =>
     queryFn: () => api.getProvidersByCategory(slug),
   });
 
-export const useProvider = (id: string) =>
+export const useProvider = (id: string, serviceId?: string) =>
   useQuery({
-    queryKey: ["provider", id],
-    queryFn: () => api.getProvider(id),
+    queryKey: ["provider", id, serviceId],
+    queryFn: () => api.getProvider(id, serviceId),
     enabled: !!id,
   });
 
@@ -39,11 +39,21 @@ export const useProviderProfile = (id: string) =>
     enabled: !!id,
   });
 
-export const useSlots = (providerId: string) =>
+export const useSlots = (providerId: string, serviceId?: string, days = 7) =>
   useQuery({
-    queryKey: ["slots", providerId],
-    queryFn: () => api.getSlots(providerId),
-    enabled: !!providerId,
+    queryKey: ["slots", providerId, serviceId, days],
+    queryFn: () => serviceId ? api.getSlots(providerId, serviceId, days) : Promise.resolve([]),
+    enabled: !!providerId && !!serviceId,
+    retry: false,
+  });
+
+export const useProviderAvailability = (providerId: string, serviceId?: string) =>
+  useQuery({
+    queryKey: ["provider-availability", providerId, serviceId],
+    queryFn: () => api.getNextSlotState(providerId, serviceId!),
+    enabled: !!providerId && !!serviceId,
+    retry: false,
+    staleTime: 60_000,
   });
 
 export const useAddresses = () =>

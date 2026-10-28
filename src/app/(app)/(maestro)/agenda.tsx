@@ -12,6 +12,7 @@ import { MaestroHeader } from "@/components/MaestroHeader";
 import { VisitCard } from "@/components/VisitCard";
 import { useToast } from "@/theme/toast";
 import { useMaestroVisits, useRequestVisitCompletion, useStartVisit } from "@/features/maestro/queries";
+import { useUserProfile } from "@/features/account/queries";
 import type { MaestroVisit } from "@/api/types";
 
 const DAY_COUNT = 4;
@@ -50,6 +51,7 @@ export default function Agenda() {
   const router = useRouter();
   const toast = useToast();
   const visits = useMaestroVisits();
+  const profile = useUserProfile();
   const start = useStartVisit();
   const complete = useRequestVisitCompletion();
   const [day, setDay] = React.useState(0);
@@ -83,7 +85,7 @@ export default function Agenda() {
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
-      <MaestroHeader title="Agenda" subtitle="Rodrigo Aravena · Gasfitería · SEC Clase 3" />
+      <MaestroHeader title="Agenda" subtitle={profile.data?.name} />
 
       <ScrollView contentContainerStyle={{ padding: space[4], gap: space[4] }}>
         <View style={{ flexDirection: "row", gap: space[2] }}>
@@ -118,7 +120,7 @@ export default function Agenda() {
         </View>
 
         <Text variant="caption" tone="muted">
-          El pago de cada visita se libera cuando el cliente firma la conformidad.
+          El cierre del servicio y el estado del pago se muestran por separado según la respuesta del backend.
         </Text>
       </ScrollView>
     </View>

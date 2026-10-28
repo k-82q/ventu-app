@@ -1,5 +1,5 @@
 begin;
-select plan(33);
+select plan(39);
 
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at)
 values
@@ -78,7 +78,18 @@ select throws_ok($$select * from public.resolve_support_case('64000000-0000-4000
 select throws_ok($$select * from public.resolve_support_case('64000000-0000-4000-8000-000000000009', '64000000-0000-4000-8000-000000000004', 'keep_payout_hold', 'Mantener retenido', 'under_review', null, 'obs64-hold')$$, 'P0001', 'CASE_ACTION_NOT_IMPLEMENTED', 'hold action is not marked executed');
 select throws_ok($$select * from public.resolve_support_case('64000000-0000-4000-8000-000000000012', '64000000-0000-4000-8000-000000000004', 'cancel_booking', 'Cancelar', 'resolved', null, 'obs64-cancel')$$, 'P0001', 'CASE_ACTION_NOT_IMPLEMENTED', 'cancel booking is not marked executed');
 select throws_ok($$select * from public.resolve_support_case('64000000-0000-4000-8000-000000000012', '64000000-0000-4000-8000-000000000004', 'reschedule', 'Reprogramar', 'resolved', null, 'obs64-reschedule')$$, 'P0001', 'CASE_ACTION_NOT_IMPLEMENTED', 'reschedule is not marked executed');
-select throws_ok($$select * from public.resolve_support_case('64000000-0000-4000-8000-000000000010', '64000000-0000-4000-8000-000000000004', 'release_payout', 'Liberar', 'resolved', null, 'obs64-release')$$, 'P0001', 'FINANCIAL_ACTION_UNAVAILABLE', 'release payout remains fail-closed');
+create temp table obs64_release_payout_before as
+select count(*)::int as payout_count,
+  (select status::text from public.payments where booking_id = '64000000-0000-4000-8000-000000000003') as payment_status
+from public.payouts
+where provider_id = (select provider_id from public.bookings where id = '64000000-0000-4000-8000-000000000003');
+select is((select status::text from public.resolve_support_case('64000000-0000-4000-8000-000000000010', '64000000-0000-4000-8000-000000000004', 'release_payout', 'Liberar', 'resolved', null, 'obs64-release')), 'resolved', 'release payout resolves the authorized case');
+select is((select payout_hold from public.support_cases where id = '64000000-0000-4000-8000-000000000010'), false, 'release payout clears only the local payout hold');
+select is((select count(*)::int from public.payouts where provider_id = (select provider_id from public.bookings where id = '64000000-0000-4000-8000-000000000003')), (select payout_count from obs64_release_payout_before), 'release payout does not create a provider payout');
+select is((select status::text from public.payments where booking_id = '64000000-0000-4000-8000-000000000003'), (select payment_status from obs64_release_payout_before), 'release payout does not change the payment state');
+select is((select count(*)::int from public.support_case_audit_events where case_id = '64000000-0000-4000-8000-000000000010'), 1, 'release payout is audited');
+select lives_ok($$select * from public.resolve_support_case('64000000-0000-4000-8000-000000000010', '64000000-0000-4000-8000-000000000004', 'release_payout', 'Liberar', 'resolved', null, 'obs64-release')$$, 'release payout retry is idempotent');
+select is((select count(*)::int from public.support_case_resolutions where case_id = '64000000-0000-4000-8000-000000000010'), 1, 'release payout retry does not duplicate the resolution');
 
 select * from finish();
 rollback;

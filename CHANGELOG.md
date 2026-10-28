@@ -5,6 +5,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-75 · Intención de desembolso manual protegida por hold, lock de agregado
+  booking, autorización administrativa, idempotencia y auditoría. No llama a
+  un PSP de transferencias; la integración automática queda fail-closed. La
+  revisión final normaliza todos los comandos a `booking → idempotencia → fila`,
+  sincroniza `resolve_support_case`, evita duplicados de payout/auditoría y
+  oculta errores SQL internos en el endpoint. CI Linux ejecuta la suite Deno y
+  pgTAP de OBS-75.
 - OBS-61 · Intentos de reembolso Webpay durables, idempotentes y administrados:
   monto máximo calculado en DB, lock de concurrencia, total/parcial, resultado
   desconocido con recuperación por `status`, auditoría append-only y adaptador

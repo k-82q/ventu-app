@@ -5,6 +5,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-70 · Borrador acotado por usuario para el formulario real de servicios
+  (`categoryId` y `warrantyMonths`), con limpieza al cambiar de cuenta o
+  publicar; pagos, OTP y soporte verifican conexión antes de enviar y mantienen
+  reintento únicamente explícito.
 - OBS-81 · Confirmación de término del cliente protegida contra consultas OTP
   en segundo plano, con limpieza en memoria, recuperación manual del código,
   guardas offline y resultado de soporte basado en `payoutHold`.

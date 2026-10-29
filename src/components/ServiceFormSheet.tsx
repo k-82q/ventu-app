@@ -11,6 +11,8 @@ import { space } from "@/theme/tokens";
 import { Chip } from "@/components/Chip";
 import { useCategories } from "@/features/catalog/queries";
 import type { CreateServiceInput } from "@/api/client";
+import { useAuth } from "@/providers/AuthProvider";
+import { readServiceDraft, writeServiceDraft } from "@/features/connectivity/service-draft";
 
 export function ServiceFormSheet({
   visible,
@@ -25,12 +27,39 @@ export function ServiceFormSheet({
   onSubmit: (input: CreateServiceInput) => void;
   onClose: () => void;
 }) {
+  const { session } = useAuth();
   const categories = useCategories();
   const [categoryId, setCategoryId] = React.useState<string>();
   const [title, setTitle] = React.useState("");
   const [price, setPrice] = React.useState("");
   const [warranty, setWarranty] = React.useState("");
   const [touched, setTouched] = React.useState(false);
+  const [draftReady, setDraftReady] = React.useState(false);
+
+  React.useEffect(() => {
+    let active = true;
+    if (!visible || !session?.user.id) return () => { active = false; };
+    void readServiceDraft(session.user.id).then((draft) => {
+      if (!active || !draft) return;
+      setCategoryId(draft.categoryId);
+      setWarranty(draft.warrantyMonths === undefined ? "" : String(draft.warrantyMonths));
+    }).catch((error: unknown) => {
+      console.warn("No se pudo leer el borrador del servicio", error instanceof Error ? error.message : "error desconocido");
+    }).finally(() => {
+      if (active) setDraftReady(true);
+    });
+    return () => { active = false; };
+  }, [session?.user.id, visible]);
+
+  React.useEffect(() => {
+    if (!draftReady || !visible || !session?.user.id) return;
+    void writeServiceDraft(session.user.id, {
+      categoryId,
+      warrantyMonths: warranty ? Number(warranty.replace(/\D/g, "")) || 0 : undefined,
+    }).catch((error: unknown) => {
+      console.warn("No se pudo guardar el borrador del servicio", error instanceof Error ? error.message : "error desconocido");
+    });
+  }, [categoryId, draftReady, session?.user.id, visible, warranty]);
 
   const priceClp = Number(price.replace(/\D/g, ""));
   const ready = !!categoryId && title.trim().length >= 3 && priceClp > 0;
@@ -52,7 +81,7 @@ export function ServiceFormSheet({
         <Field label="Oficio" error={touched && !categoryId ? "Elige un oficio." : undefined}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space[2] }}>
             {categories.data?.map((cat) => (
-              <Chip key={cat.id} label={cat.name} active={categoryId === cat.id} onPress={() => setCategoryId(cat.id)} />
+              <Chip key={cat.id} label={cat.name} active={draftReady && categoryId === cat.id} onPress={() => setCategoryId(cat.id)} />
             ))}
           </ScrollView>
         </Field>
@@ -76,7 +105,7 @@ export function ServiceFormSheet({
         </Field>
         <Field label="Garantía (meses, opcional)">
           <Input
-            value={warranty}
+            value={draftReady ? warranty : ""}
             onChangeText={setWarranty}
             placeholder="6"
             keyboardType="number-pad"

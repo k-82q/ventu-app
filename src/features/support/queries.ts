@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect } from "react";
 import { AppState } from "react-native";
+import { runOnlineAction } from "@/lib/network";
 import type { EvidenceAttempt, EvidenceFile } from "./evidence";
 import { shouldRefreshSupportCase } from "./foreground";
 export type { SupportCase, SupportCaseSummary } from "@/api/client";
@@ -33,8 +34,9 @@ export function useCreateSupportCase() {
       description: string;
       files: EvidenceFile[];
       attempt?: EvidenceAttempt;
-    }) => api.createSupportCase(input),
+    }) => runOnlineAction(() => api.createSupportCase(input)),
     retry: false,
+    networkMode: "always",
     onSuccess: (result) => {
       void queryClient.invalidateQueries({ queryKey: SUPPORT_CASES_QUERY_KEY });
       void queryClient.invalidateQueries({
@@ -47,8 +49,9 @@ export function useCreateSupportCase() {
 export function useSupportEvidenceUrl() {
   return useMutation({
     mutationFn: (input: { caseId: string; attachmentId: string }) =>
-      api.getSupportEvidenceUrl(input.caseId, input.attachmentId),
+      runOnlineAction(() => api.getSupportEvidenceUrl(input.caseId, input.attachmentId)),
     retry: false,
+    networkMode: "always",
   });
 }
 

@@ -22,9 +22,18 @@ on conflict (id) do nothing;
 insert into public.services (id, provider_id, category_id, title, price_clp, is_active)
 values ('68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000002', '68000000-0000-4000-8000-000000000010', 'OBS68 Test', 10001, true)
 on conflict (id) do nothing;
+insert into public.availability (provider_id, weekday, start_time, end_time)
+values
+  ('68000000-0000-4000-8000-000000000002', 0, '00:00', '23:59'),
+  ('68000000-0000-4000-8000-000000000002', 1, '00:00', '23:59'),
+  ('68000000-0000-4000-8000-000000000002', 2, '00:00', '23:59'),
+  ('68000000-0000-4000-8000-000000000002', 3, '00:00', '23:59'),
+  ('68000000-0000-4000-8000-000000000002', 4, '00:00', '23:59'),
+  ('68000000-0000-4000-8000-000000000002', 5, '00:00', '23:59'),
+  ('68000000-0000-4000-8000-000000000002', 6, '00:00', '23:59');
 
 insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, status, payment_status, confirmation_status, amount_clp)
-values ('68000000-0000-4000-8000-000000000012', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', now() + interval '48 hours', 'accepted', 'paid', 'not_requested', 10001)
+values ('68000000-0000-4000-8000-000000000012', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', '2035-01-01 15:00:00 America/Santiago', 'accepted', 'paid', 'not_requested', 10001)
 on conflict (id) do nothing;
 insert into public.payments (id, booking_id, psp, status, gross_amount, platform_fee, processor_fee, provider_net, psp_reference, idempotency_key, raw)
 values ('68000000-0000-4000-8000-000000000013', '68000000-0000-4000-8000-000000000012', 'webpay', 'paid', 10001, 0, 0, 10001, 'obs68-order-1', 'obs68-payment-1', '{"token":"obs68-token","commit":{"status":"CAPTURED"}}')
@@ -47,21 +56,21 @@ select is((select refund_id from public.create_booking_cancellation('68000000-00
 select throws_ok($$select public.create_booking_cancellation('68000000-0000-4000-8000-000000000012', '68000000-0000-4000-8000-000000000001', 'changed', 'obs68-client', '{"version":"fixture-v1","providerRefund":"full","clientWindows":[{"minimumHoursBeforeService":24,"refundPercent":100,"rounding":"floor"}]}')$$, 'P0001', 'CANCELLATION_IDEMPOTENCY_MISMATCH', 'same key with different request is rejected');
 
 insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, status, payment_status, confirmation_status, amount_clp)
-values ('68000000-0000-0000-0000-000000000014', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', now() + interval '48 hours', 'accepted', 'paid', 'pending', 10001);
+values ('68000000-0000-0000-0000-000000000014', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', '2035-01-02 15:00:00 America/Santiago', 'accepted', 'paid', 'pending', 10001);
 select throws_ok($$select public.create_booking_cancellation('68000000-0000-0000-0000-000000000014', '68000000-0000-4000-8000-000000000001', 'x', 'obs68-confirmation', '{"version":"fixture-v1","providerRefund":"full","clientWindows":[]}')$$, 'P0001', 'CANCELLATION_REQUIRES_SUPPORT', 'confirmation state is not automatic');
 
 insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, status, payment_status, confirmation_status, amount_clp)
-values ('68000000-0000-0000-0000-000000000015', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', now() + interval '48 hours', 'cancelled', 'cancelled', 'not_requested', 10001);
+values ('68000000-0000-0000-0000-000000000015', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', '2035-01-03 15:00:00 America/Santiago', 'cancelled', 'cancelled', 'not_requested', 10001);
 select throws_ok($$select public.create_booking_cancellation('68000000-0000-0000-0000-000000000015', '68000000-0000-4000-8000-000000000001', 'x', 'obs68-already', '{"version":"fixture-v1","providerRefund":"full","clientWindows":[]}')$$, 'P0001', 'BOOKING_ALREADY_CANCELLED', 'already cancelled booking is rejected');
 
 insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, status, payment_status, confirmation_status, amount_clp)
-values ('68000000-0000-0000-0000-000000000016', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', now() + interval '48 hours', 'accepted', 'paid', 'not_requested', 10001);
+values ('68000000-0000-0000-0000-000000000016', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', '2035-01-04 15:00:00 America/Santiago', 'accepted', 'paid', 'not_requested', 10001);
 insert into public.support_cases (id, booking_id, opened_by, status, subject, payout_hold)
 values ('68000000-0000-0000-0000-000000000017', '68000000-0000-0000-0000-000000000016', '68000000-0000-4000-8000-000000000001', 'open', 'hold', true);
 select throws_ok($$select public.create_booking_cancellation('68000000-0000-0000-0000-000000000016', '68000000-0000-4000-8000-000000000001', 'x', 'obs68-hold', '{"version":"fixture-v1","providerRefund":"full","clientWindows":[]}')$$, 'P0001', 'CANCELLATION_REQUIRES_SUPPORT', 'hold requires support');
 
 insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, status, payment_status, confirmation_status, amount_clp)
-values ('68000000-0000-0000-0000-000000000018', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', now() + interval '48 hours', 'accepted', 'paid', 'not_requested', 10001);
+values ('68000000-0000-0000-0000-000000000018', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', '2035-01-05 15:00:00 America/Santiago', 'accepted', 'paid', 'not_requested', 10001);
 insert into public.payments (id, booking_id, psp, status, gross_amount, platform_fee, processor_fee, provider_net, psp_reference, idempotency_key, raw)
 values ('68000000-0000-0000-0000-000000000019', '68000000-0000-0000-0000-000000000018', 'webpay', 'paid', 10001, 0, 0, 10001, 'obs68-order-2', 'obs68-payment-2', '{"token":"obs68-token-2","commit":{"status":"CAPTURED"}}');
 select is((select count(*)::int from public.payment_refunds where payment_id = '68000000-0000-0000-0000-000000000019'), 0, 'provider fixture starts without a refund intent');
@@ -89,19 +98,19 @@ values ('68000000-0000-0000-0000-000000000033', '68000000-0000-0000-0000-0000000
 select throws_ok($$select public.create_booking_cancellation('68000000-0000-0000-0000-000000000031', '68000000-0000-4000-8000-000000000001', 'x', 'obs68-already-refunded', '{"version":"fixture-v1","providerRefund":"full","clientWindows":[{"minimumHoursBeforeService":24,"refundPercent":100,"rounding":"floor"}]}')$$, 'P0001', 'REFUND_AMOUNT_EXCEEDS_AVAILABLE', 'already refunded balance prevents an impossible refund');
 
 insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, status, payment_status, confirmation_status, amount_clp)
-values ('68000000-0000-0000-0000-000000000020', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', '2035-01-02T15:00:00Z', 'accepted', 'paid', 'not_requested', 10001);
+values ('68000000-0000-0000-0000-000000000020', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', '2035-01-08 15:00:00 America/Santiago', 'accepted', 'paid', 'not_requested', 10001);
 insert into public.payments (id, booking_id, psp, status, gross_amount, platform_fee, processor_fee, provider_net, psp_reference, idempotency_key, raw)
 values ('68000000-0000-0000-0000-000000000021', '68000000-0000-0000-0000-000000000020', 'webpay', 'paid', 10001, 0, 0, 10001, 'obs68-order-no-token', 'obs68-payment-no-token', '{"commit":{"status":"CAPTURED"}}');
 select throws_ok($$select public.create_booking_cancellation('68000000-0000-0000-0000-000000000020', '68000000-0000-4000-8000-000000000001', 'x', 'obs68-no-token', '{"version":"fixture-v1","providerRefund":"full","clientWindows":[{"minimumHoursBeforeService":24,"refundPercent":100,"rounding":"floor"}]}')$$, 'P0001', 'REFUND_PAYMENT_NOT_REFUNDABLE', 'captured payment without PSP token is rejected');
 
 insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, status, payment_status, confirmation_status, amount_clp)
-values ('68000000-0000-0000-0000-000000000022', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', '2035-01-03T15:00:00Z', 'accepted', 'paid', 'not_requested', 10001);
+values ('68000000-0000-0000-0000-000000000022', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', '2035-01-09 15:00:00 America/Santiago', 'accepted', 'paid', 'not_requested', 10001);
 insert into public.payments (id, booking_id, psp, status, gross_amount, platform_fee, processor_fee, provider_net, psp_reference, idempotency_key, raw)
 values ('68000000-0000-0000-0000-000000000023', '68000000-0000-0000-0000-000000000022', 'webpay', 'paid', 10001, 0, 0, 10001, 'obs68-order-bad-psp', 'obs68-payment-bad-psp', '{"token":"obs68-token-bad","commit":{"status":"REVERSED"}}');
 select throws_ok($$select public.create_booking_cancellation('68000000-0000-0000-0000-000000000022', '68000000-0000-4000-8000-000000000001', 'x', 'obs68-bad-psp', '{"version":"fixture-v1","providerRefund":"full","clientWindows":[{"minimumHoursBeforeService":24,"refundPercent":100,"rounding":"floor"}]}')$$, 'P0001', 'REFUND_PAYMENT_NOT_REFUNDABLE', 'incompatible PSP state is rejected');
 
 insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, status, payment_status, confirmation_status, amount_clp)
-values ('68000000-0000-0000-0000-000000000024', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', '2035-01-04T15:00:00Z', 'accepted', 'not_started', 'not_requested', 10001);
+values ('68000000-0000-0000-0000-000000000024', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', '2035-01-10 15:00:00 America/Santiago', 'accepted', 'not_started', 'not_requested', 10001);
 insert into public.ledger_accounts (id, kind, owner_id)
 values ('68000000-0000-0000-0000-000000000025', 'client', '68000000-0000-4000-8000-000000000001');
 insert into public.ledger_accounts (id, kind, owner_id)
@@ -114,23 +123,23 @@ select throws_ok($$select public.create_booking_cancellation('68000000-0000-0000
 select is((select status::text from public.bookings where id = '68000000-0000-0000-0000-000000000024'), 'accepted', 'ledger discrepancy preserves booking state');
 
 insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, status, payment_status, confirmation_status, amount_clp)
-values ('68000000-0000-0000-0000-000000000035', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', '2035-01-05T15:00:00Z', 'accepted', 'not_started', 'not_requested', 10001);
+values ('68000000-0000-0000-0000-000000000035', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', '2035-01-11 15:00:00 America/Santiago', 'accepted', 'not_started', 'not_requested', 10001);
 select is((select status::text from public.create_booking_cancellation('68000000-0000-0000-0000-000000000035', '68000000-0000-4000-8000-000000000001', 'no payment', 'obs68-no-payment', null)), 'cancelled', 'booking with no payment can cancel safely');
 
 insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, status, payment_status, confirmation_status, amount_clp)
-values ('68000000-0000-0000-0000-000000000036', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', '2035-01-05T16:00:00Z', 'accepted', 'not_started', 'not_requested', 10001);
+values ('68000000-0000-0000-0000-000000000036', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', '2035-01-12 15:00:00 America/Santiago', 'accepted', 'not_started', 'not_requested', 10001);
 insert into public.payments (id, booking_id, psp, status, gross_amount, platform_fee, processor_fee, provider_net, psp_reference, idempotency_key, raw)
 values ('68000000-0000-0000-0000-000000000037', '68000000-0000-0000-0000-000000000036', 'webpay', 'paid', 10001, 0, 0, 10001, 'obs68-order-captured-discrepancy', 'obs68-payment-captured-discrepancy', '{"token":"obs68-token-captured-discrepancy","commit":{"status":"CAPTURED"}}');
 select throws_ok($$select public.create_booking_cancellation('68000000-0000-0000-0000-000000000036', '68000000-0000-4000-8000-000000000001', 'captured discrepancy', 'obs68-captured-discrepancy', null)$$, 'P0001', 'LEDGER_STATE_CONFLICT', 'captured payment blocks not_started cancellation');
 
 insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, status, payment_status, confirmation_status, amount_clp)
-values ('68000000-0000-0000-0000-000000000038', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000002', '68000000-0000-4000-8000-000000000001', '2035-01-05T17:00:00Z', 'accepted', 'not_started', 'not_requested', 10001);
+values ('68000000-0000-0000-0000-000000000038', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', '2035-01-13 15:00:00 America/Santiago', 'accepted', 'not_started', 'not_requested', 10001);
 insert into public.payments (id, booking_id, psp, status, gross_amount, platform_fee, processor_fee, provider_net, psp_reference, idempotency_key, raw)
 values ('68000000-0000-0000-0000-000000000039', '68000000-0000-0000-0000-000000000038', 'webpay', 'pending', 10001, 0, 0, 10001, 'obs68-order-pending-discrepancy', 'obs68-payment-pending-discrepancy', '{"token":"obs68-token-pending-discrepancy","status":"UNKNOWN"}');
 select throws_ok($$select public.create_booking_cancellation('68000000-0000-0000-0000-000000000038', '68000000-0000-4000-8000-000000000002', 'pending discrepancy', 'obs68-pending-discrepancy', null)$$, 'P0001', 'LEDGER_STATE_CONFLICT', 'pending or uncertain payment blocks not_started cancellation');
 
 insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, status, payment_status, confirmation_status, amount_clp)
-values ('68000000-0000-0000-0000-000000000027', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', '2035-01-05T15:00:00Z', 'accepted', 'paid', 'not_requested', 10001);
+values ('68000000-0000-0000-0000-000000000027', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', '2035-01-14 15:00:00 America/Santiago', 'accepted', 'paid', 'not_requested', 10001);
 insert into public.payments (id, booking_id, psp, status, gross_amount, platform_fee, processor_fee, provider_net, psp_reference, idempotency_key, raw)
 values ('68000000-0000-0000-0000-000000000028', '68000000-0000-0000-0000-000000000027', 'webpay', 'paid', 10001, 0, 0, 10001, 'obs68-order-unknown', 'obs68-payment-unknown', '{"token":"obs68-token-unknown","commit":{"status":"CAPTURED"}}');
 select is((select refund_status::text from public.create_booking_cancellation('68000000-0000-0000-0000-000000000027', '68000000-0000-4000-8000-000000000002', 'provider request', 'obs68-unknown', '{"version":"fixture-v1","providerRefund":"full","clientWindows":[]}')), 'pending', 'unknown fixture starts with a pending intent');

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppState } from "react-native";
 import React from "react";
 import * as api from "@/api/client";
+import { runOnlineAction } from "@/lib/network";
 
 export const useBookings = () =>
   useQuery({ queryKey: ["bookings"], queryFn: api.getBookings });
@@ -69,8 +70,9 @@ export const useCreateBooking = () => {
 export const useConfirmCompletion = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: api.confirmCompletion,
+    mutationFn: (input: Parameters<typeof api.confirmCompletion>[0]) => runOnlineAction(() => api.confirmCompletion(input)),
     retry: false,
+    networkMode: "always",
     onSuccess: (_result, input) => {
       qc.invalidateQueries({ queryKey: ["bookings"] });
       qc.invalidateQueries({ queryKey: ["booking", input.bookingId] });
@@ -83,8 +85,9 @@ export const useConfirmCompletion = () => {
 export const useRequestNewOtp = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: api.requestVisitCompletion,
+    mutationFn: (input: Parameters<typeof api.requestVisitCompletion>[0]) => runOnlineAction(() => api.requestVisitCompletion(input)),
     retry: false,
+    networkMode: "always",
     onSuccess: (_result, input) => {
       qc.invalidateQueries({ queryKey: ["booking", input.bookingId] });
       qc.invalidateQueries({ queryKey: ["confirmation-code", input.bookingId] });
@@ -96,8 +99,9 @@ export const useRequestNewOtp = () => {
 export const useSignCompletion = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: api.signCompletion,
+    mutationFn: (input: Parameters<typeof api.signCompletion>[0]) => runOnlineAction(() => api.signCompletion(input)),
     retry: false,
+    networkMode: "always",
     onSuccess: (b) => {
       qc.invalidateQueries({ queryKey: ["bookings"] });
       qc.invalidateQueries({ queryKey: ["booking", b.id] });

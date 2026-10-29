@@ -20,3 +20,8 @@ export async function writePreference(key: string, value: string): Promise<void>
   if (Platform.OS === "web") globalThis.localStorage?.setItem(key, value);
   else await SecureStore.setItemAsync(key, value);
 }
+
+export async function deletePreference(key: string): Promise<void> {
+  if (Platform.OS === "web") globalThis.localStorage?.removeItem(key);
+  else await SecureStore.deleteItemAsync(key);
+}

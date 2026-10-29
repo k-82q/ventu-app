@@ -1,4 +1,4 @@
-import { assertEquals, assertFalse, assertRejects } from "jsr:@std/assert@1";
+import { assertEquals, assertFalse, assertThrows } from "jsr:@std/assert@1";
 import { createAdminPaymentsHandler, mapPayment, parseQuery } from "../admin-payments/index.ts";
 import { createAdminPaymentAuditHandler, mapRefund, mapResolution } from "../admin-payment-audit/index.ts";
 import { createAdminCaseEvidenceHandler } from "../admin-case-evidence/index.ts";
@@ -30,7 +30,7 @@ Deno.test("admin payment reads apply real filters and bounded pagination", async
   assertEquals(response.status, 200);
   assertEquals(received, { filter: "retained", page: 2, pageSize: 25 });
   assertEquals((await handler(new Request("http://localhost/admin-read", { method: "POST", headers: { Authorization: "Bearer token" }, body: "{" }))).status, 400);
-  await assertRejects(() => { parseQuery({ filter: "retained", page: 1, pageSize: 51 }); return Promise.resolve(); }, Error, "Filtro o paginación inválidos.");
+  assertThrows(() => parseQuery({ filter: "retained", page: 1, pageSize: 51 }), Error, "Filtro o paginación inválidos.");
 });
 
 Deno.test("payment DTO never includes PSP raw data or private references", () => {

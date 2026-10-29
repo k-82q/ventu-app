@@ -33,7 +33,23 @@ function booking(overrides: Record<string, unknown> = {}) {
   };
 }
 
-Deno.test("client cancellation uses the matching explicit policy band", () => {
+Deno.test("client cancellation uses the 25% band at 10 hours", () => {
+  assertEquals(
+    evaluateCancellation(
+      booking(),
+      CLIENT_ID,
+      fixturePolicy,
+      new Date("2031-06-02T05:00:00.000Z"),
+    ),
+    {
+      actor: "client",
+      refundAmountClp: 2_500,
+      policyVersion: "fixture-obs68-v1",
+    },
+  );
+});
+
+Deno.test("client cancellation uses the 100% band at 25 hours", () => {
   assertEquals(
     evaluateCancellation(
       booking(),
@@ -43,7 +59,7 @@ Deno.test("client cancellation uses the matching explicit policy band", () => {
     ),
     {
       actor: "client",
-      refundAmountClp: 2_500,
+      refundAmountClp: 10_001,
       policyVersion: "fixture-obs68-v1",
     },
   );

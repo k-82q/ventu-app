@@ -89,8 +89,21 @@ Deno.test("advertises the Supabase client headers required by browser calls", as
   const response = await createBookingCancelHandler(command())(
     new Request("http://localhost/booking-cancel", { method: "OPTIONS" }),
   );
-  assertEquals(
-    response.headers.get("Access-Control-Allow-Headers"),
-    "authorization, apikey, content-type, x-client-info, idempotency-key",
+  const allowedHeaders = new Set(
+    (response.headers.get("Access-Control-Allow-Headers") ?? "")
+      .split(",")
+      .map((header) => header.trim().toLowerCase())
+      .filter(Boolean),
   );
+  for (
+    const requiredHeader of [
+      "authorization",
+      "apikey",
+      "content-type",
+      "x-client-info",
+      "idempotency-key",
+    ]
+  ) {
+    assertEquals(allowedHeaders.has(requiredHeader), true);
+  }
 });

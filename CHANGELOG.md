@@ -5,6 +5,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-68 · Comando backend de cancelación participante, con política de
+  reembolso versionada fail-closed, lock de booking, idempotencia, auditoría y
+  creación durable de intención `payment_refunds`; el ejecutor administrativo
+  procesa intenciones existentes con claim atómico y la reconciliación mantiene
+  `refund_pending` hasta confirmar el resultado financiero. No ejecuta
+  operaciones PSP desde la cancelación.
 - OBS-83 · Productores administrativos de solo lectura para pagos paginados,
   auditoría de pagos/reembolsos/resoluciones y evidencias de casos mediante
   URLs firmadas de corta duración. Todos verifican JWT + `profiles.is_admin`

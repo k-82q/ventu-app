@@ -10,6 +10,7 @@ on:
       - "supabase/functions/admin-payment-audit/**"
       - "supabase/functions/admin-case-evidence/**"
       - "supabase/functions/_shared/admin-auth.ts"
+      - "supabase/functions/_shared/supabase-auth.ts"
       - "supabase/functions/tests/support-case-*.test.ts"
       - "supabase/functions/tests/cleanup-case-evidence.test.ts"
       - "supabase/functions/tests/admin-read-contracts.test.ts"

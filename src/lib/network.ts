@@ -1,4 +1,5 @@
 import * as Network from "expo-network";
+import { runWhenOnline } from "@/features/connectivity/offline-action";
 
 export async function hasInternetConnection(): Promise<boolean> {
   try {
@@ -7,4 +8,8 @@ export async function hasInternetConnection(): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+export function runOnlineAction<T>(action: () => Promise<T>): Promise<T> {
+  return runWhenOnline(hasInternetConnection, action);
 }

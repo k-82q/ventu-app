@@ -21,10 +21,13 @@ import {
   useSetServiceActive,
 } from "@/features/maestro/queries";
 import type { ManagedService } from "@/api/provider-settings-types";
+import { useAuth } from "@/providers/AuthProvider";
+import { clearServiceDraft } from "@/features/connectivity/service-draft";
 
 export default function Servicios() {
   const c = useTheme();
   const toast = useToast();
+  const { session } = useAuth();
   const insets = useSafeAreaInsets();
   const services = useMyServices();
   const create = useCreateService();
@@ -85,11 +88,20 @@ export default function Servicios() {
       </ScrollView>
 
       <ServiceFormSheet
-        key={sheet ? "open" : "closed"}
+        key={`${session?.user.id ?? "signed-out"}:${sheet ? "open" : "closed"}`}
         visible={sheet}
         pending={create.isPending}
         failed={create.isError}
-        onSubmit={(input) => create.mutate(input, { onSuccess: () => setSheet(false) })}
+        onSubmit={(input) => create.mutate(input, {
+          onSuccess: () => {
+            if (session?.user.id) {
+              void clearServiceDraft(session.user.id).catch((error: unknown) => {
+                console.warn("No se pudo limpiar el borrador del servicio", error instanceof Error ? error.message : "error desconocido");
+              });
+            }
+            setSheet(false);
+          },
+        })}
         onClose={() => setSheet(false)}
       />
     </View>

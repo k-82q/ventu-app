@@ -9,6 +9,7 @@ on:
       - "supabase/functions/admin-payments/**"
       - "supabase/functions/admin-payment-audit/**"
       - "supabase/functions/admin-case-evidence/**"
+      - "supabase/functions/admin-case-read/**"
       - "supabase/functions/_shared/admin-auth.ts"
       - "supabase/functions/_shared/supabase-auth.ts"
       - "supabase/functions/tests/support-case-*.test.ts"

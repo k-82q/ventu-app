@@ -2,6 +2,7 @@ import { assertEquals, assertFalse, assertThrows } from "jsr:@std/assert@1";
 import { createAdminPaymentsHandler, mapPayment, parseQuery } from "../admin-payments/index.ts";
 import { createAdminPaymentAuditHandler, mapRefund, mapResolution } from "../admin-payment-audit/index.ts";
 import { createAdminCaseEvidenceHandler } from "../admin-case-evidence/index.ts";
+import { createAdminCaseReadHandler, parseDetailQuery, parseQuery as parseCaseQuery } from "../admin-case-read/index.ts";
 
 const ACTOR_ID = "41000000-0000-4000-8000-000000000004";
 const PAYMENT_ID = "51000000-0000-4000-8000-000000000005";
@@ -63,4 +64,40 @@ Deno.test("authorized evidence access returns only a short-lived signed URL", as
   assertEquals(response.status, 200);
   assertEquals(received, { query: { caseId: CASE_ID, attachmentId: PAYMENT_ID }, actorId: ACTOR_ID });
   assertEquals((await response.json()).data, { url: "https://signed.example/evidence", expiresIn: 300 });
+});
+
+Deno.test("admin case reads reject unauthenticated and non-admin actors before reading", async () => {
+  const base = { readPage: () => Promise.reject(new Error("must not read")), readDetail: () => Promise.reject(new Error("must not read")) };
+  const unauthenticated = createAdminCaseReadHandler({ ...base, verifyJwt: () => Promise.resolve(null), isAdmin: () => Promise.resolve(true) });
+  const forbidden = createAdminCaseReadHandler({ ...base, verifyJwt: () => Promise.resolve({ sub: ACTOR_ID }), isAdmin: () => Promise.resolve(false) });
+  assertEquals((await unauthenticated(request({ status: "all" }))).status, 401);
+  assertEquals((await forbidden(request({ caseId: CASE_ID }))).status, 403);
+});
+
+Deno.test("admin case reads preserve real status filters, bounded pagination and authorized detail fields", async () => {
+  let pageQuery;
+  let detailCaseId;
+  let checkedUserId;
+  const handler = createAdminCaseReadHandler({
+    verifyJwt: () => Promise.resolve({ sub: ACTOR_ID }),
+    isAdmin: (userId) => { checkedUserId = userId; return Promise.resolve(true); },
+    readPage: (query) => { pageQuery = query; return Promise.resolve({ items: [], page: query.page, pageSize: query.pageSize, total: 0 }); },
+    readDetail: (caseId) => { detailCaseId = caseId; return Promise.resolve({ item: { id: CASE_ID, bookingId: "booking", openedBy: ACTOR_ID, status: "under_review", subject: "Caso", createdAt: "2026-10-28T00:00:00Z" }, messages: [{ id: "message", authorId: ACTOR_ID, body: "Revisar", createdAt: "2026-10-28T00:00:00Z" }], attachments: [{ id: "attachment", messageId: "message", mime: "application/pdf", size: 10, createdAt: "2026-10-28T00:00:00Z" }] }); },
+  });
+  const pageResponse = await handler(request({ status: "under_review", page: 2, pageSize: 25 }));
+  assertEquals(pageResponse.status, 200);
+  assertEquals(checkedUserId, ACTOR_ID);
+  assertEquals(pageQuery, { status: "under_review", page: 2, pageSize: 25 });
+  assertEquals((await pageResponse.json()).data, { items: [], page: 2, pageSize: 25, total: 0 });
+  const detailResponse = await handler(request({ caseId: CASE_ID }));
+  assertEquals(detailResponse.status, 200);
+  assertEquals(detailCaseId, CASE_ID);
+  assertEquals((await detailResponse.json()).data, {
+    item: { id: CASE_ID, bookingId: "booking", openedBy: ACTOR_ID, status: "under_review", subject: "Caso", createdAt: "2026-10-28T00:00:00Z" },
+    messages: [{ id: "message", authorId: ACTOR_ID, body: "Revisar", createdAt: "2026-10-28T00:00:00Z" }],
+    attachments: [{ id: "attachment", messageId: "message", mime: "application/pdf", size: 10, createdAt: "2026-10-28T00:00:00Z" }],
+  });
+  assertEquals(parseDetailQuery({ caseId: CASE_ID }), CASE_ID);
+  assertThrows(() => parseCaseQuery({ status: "in_review" }), Error, "Filtro o paginación inválidos.");
+  assertThrows(() => parseCaseQuery({ status: "all", page: 1, pageSize: 51 }), Error, "Filtro o paginación inválidos.");
 });

@@ -1,6 +1,8 @@
 export type CancellationPolicy = {
   version: string;
   providerRefund: "full";
+  legalShortWindowEnabled: boolean;
+  legalDisclosureVersion: string;
   clientWindows: Array<{
     minimumHoursBeforeService: number;
     refundPercent: number;
@@ -24,6 +26,7 @@ export type CancellationBooking = {
   confirmationStatus: string;
   scheduledAt: string;
   grossAmountClp: number | null;
+  successfulRefundedAmountClp?: number | null;
   holdActive: boolean;
 };
 
@@ -64,6 +67,11 @@ function validatePolicy(policy: CancellationPolicy | null): CancellationPolicy {
       !["floor", "ceil", "nearest"].includes(window.rounding)
     )
   ) fail("POLICY_INVALID");
+  if (
+    policy.clientWindows.some((window) => window.refundPercent < 100) &&
+    (policy.legalShortWindowEnabled !== true ||
+      !policy.legalDisclosureVersion?.trim())
+  ) fail("POLICY_NOT_CONFIGURED");
   return policy;
 }
 
@@ -82,7 +90,10 @@ export function evaluateCancellation(
     booking.holdActive ||
     ["pending", "blocked_by_case"].includes(booking.confirmationStatus)
   ) fail("CANCELLATION_REQUIRES_SUPPORT");
-  if (!["requested", "accepted", "in_progress"].includes(booking.status)) {
+  if (booking.status === "in_progress") {
+    fail("CANCELLATION_REQUIRES_SUPPORT");
+  }
+  if (!["requested", "accepted"].includes(booking.status)) {
     fail(
       booking.status === "cancelled"
         ? "BOOKING_ALREADY_CANCELLED"
@@ -101,11 +112,27 @@ export function evaluateCancellation(
     !Number.isSafeInteger(booking.grossAmountClp) || booking.grossAmountClp < 0
   ) fail("PAYMENT_NOT_REFUNDABLE");
 
+  const previousRefunded = booking.successfulRefundedAmountClp ?? 0;
+  if (!Number.isSafeInteger(previousRefunded) || previousRefunded < 0) {
+    fail("REFUND_STATE_INVALID");
+  }
+  const refundableBalance = Math.max(
+    0,
+    booking.grossAmountClp - previousRefunded,
+  );
   const policy = validatePolicy(configuredPolicy);
+  if (booking.status === "requested") {
+    return {
+      actor,
+      refundAmountClp: refundableBalance,
+      policyVersion: policy.version,
+    };
+  }
+
   if (actor === "provider") {
     return {
       actor,
-      refundAmountClp: booking.grossAmountClp,
+      refundAmountClp: refundableBalance,
       policyVersion: policy.version,
     };
   }
@@ -121,7 +148,7 @@ export function evaluateCancellation(
   return {
     actor,
     refundAmountClp: refundAmount(
-      booking.grossAmountClp,
+      refundableBalance,
       window.refundPercent,
       window.rounding,
     ),

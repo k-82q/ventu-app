@@ -17,7 +17,9 @@ operational specification.
 Cancellation policy activation is fail-closed. It requires both:
 
 - `WEBPAY_ENVIRONMENT=integration` or `test` (explicitly set); and
-- `OBS68_CANCELLATION_POLICY_ENABLED=true` plus the versioned policy JSON.
+- `OBS68_CANCELLATION_POLICY_ENABLED=true` plus the versioned policy JSON. Any
+  short-window rule also requires an explicit legal disclosure version.
 
-Production ignores the policy configuration until PO-03 is approved and
-deliberately enabled by a future change.
+Production ignores the policy configuration. Public activation still requires
+the approved PO-03 text and legal disclosure to be published and deliberately
+enabled by a future controlled change.

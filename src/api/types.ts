@@ -24,6 +24,7 @@ export type PaymentStatus =
   | "failed"
   | "cancelled"
   | "refund_pending"
+  | "partially_refunded"
   | "refunded";
 
 export type ConfirmationStatus =

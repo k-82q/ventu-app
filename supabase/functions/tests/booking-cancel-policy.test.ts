@@ -12,9 +12,11 @@ const BOOKING_ID = "52000000-0000-4000-8000-000000000001";
 const fixturePolicy: CancellationPolicy = {
   version: "fixture-obs68-v1",
   providerRefund: "full",
+  legalShortWindowEnabled: true,
+  legalDisclosureVersion: "fixture-legal-disclosure-v1",
   clientWindows: [
     { minimumHoursBeforeService: 24, refundPercent: 100, rounding: "floor" },
-    { minimumHoursBeforeService: 2, refundPercent: 25, rounding: "floor" },
+    { minimumHoursBeforeService: 0, refundPercent: 50, rounding: "floor" },
   ],
 };
 
@@ -33,7 +35,7 @@ function booking(overrides: Record<string, unknown> = {}) {
   };
 }
 
-Deno.test("client cancellation uses the 25% band at 10 hours", () => {
+Deno.test("client cancellation uses the 50% band at 10 hours", () => {
   assertEquals(
     evaluateCancellation(
       booking(),
@@ -43,23 +45,39 @@ Deno.test("client cancellation uses the 25% band at 10 hours", () => {
     ),
     {
       actor: "client",
-      refundAmountClp: 2_500,
+      refundAmountClp: 5_000,
       policyVersion: "fixture-obs68-v1",
     },
   );
 });
 
-Deno.test("client cancellation uses the 100% band at 25 hours", () => {
+Deno.test("client cancellation uses the 100% band at the exact 24-hour boundary", () => {
   assertEquals(
     evaluateCancellation(
       booking(),
       CLIENT_ID,
       fixturePolicy,
-      new Date("2031-06-01T14:00:00.000Z"),
+      new Date("2031-06-01T15:00:00.000Z"),
     ),
     {
       actor: "client",
       refundAmountClp: 10_001,
+      policyVersion: "fixture-obs68-v1",
+    },
+  );
+});
+
+Deno.test("not-yet-accepted cancellation refunds the remaining captured balance", () => {
+  assertEquals(
+    evaluateCancellation(
+      booking({ status: "requested", successfulRefundedAmountClp: 2_000 }),
+      CLIENT_ID,
+      fixturePolicy,
+      new Date("2031-06-01T15:00:00.000Z"),
+    ),
+    {
+      actor: "client",
+      refundAmountClp: 8_001,
       policyVersion: "fixture-obs68-v1",
     },
   );
@@ -152,6 +170,7 @@ Deno.test("hold, confirmation and terminal states cannot use the automatic path"
     const overrides of [
       { holdActive: true },
       { confirmationStatus: "pending" },
+      { status: "in_progress" },
       { status: "completed" },
       { status: "cancelled" },
     ]

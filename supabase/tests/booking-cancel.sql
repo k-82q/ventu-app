@@ -1,5 +1,5 @@
 begin;
-select plan(50);
+select plan(51);
 
 insert into auth.users (id, aud, role, email, encrypted_password, email_confirmed_at)
 values
@@ -96,7 +96,7 @@ values ('68000000-0000-0000-0000-000000000042', '68000000-0000-4000-8000-0000000
 select throws_ok($$select public.create_booking_cancellation('68000000-0000-0000-0000-000000000042', '68000000-0000-4000-8000-000000000001', 'service started', 'obs68-started', null)$$, 'P0001', 'CANCELLATION_REQUIRES_SUPPORT', 'started service requires support');
 
 insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, status, payment_status, confirmation_status, amount_clp)
-values ('68000000-0000-0000-0000-000000000043', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', '2035-01-17 15:00:00 America/Santiago', 'accepted', 'paid', 'not_requested', 10001);
+values ('68000000-0000-0000-0000-000000000043', '68000000-0000-4000-8000-000000000011', '68000000-0000-4000-8000-000000000001', '68000000-0000-4000-8000-000000000002', (((date_trunc('day', clock_timestamp() at time zone 'America/Santiago') + case when (clock_timestamp() at time zone 'America/Santiago')::time < time '08:01' then interval '8 hours 1 minute' else interval '1 day 8 hours 1 minute' end) at time zone 'America/Santiago')), 'accepted', 'paid', 'not_requested', 10001);
 insert into public.payments (id, booking_id, psp, status, gross_amount, platform_fee, processor_fee, provider_net, psp_reference, idempotency_key, raw)
 values ('68000000-0000-0000-0000-000000000044', '68000000-0000-0000-0000-000000000043', 'webpay', 'paid', 10001, 0, 0, 10001, 'obs68-order-no-disclosure', 'obs68-payment-no-disclosure', '{"token":"obs68-token-no-disclosure","commit":{"status":"CAPTURED"}}');
 select throws_ok($$select public.create_booking_cancellation('68000000-0000-0000-0000-000000000043', '68000000-0000-4000-8000-000000000001', 'short window without enablement', 'obs68-no-disclosure', '{"version":"po03-v1-fixture","providerRefund":"full","legalDisclosureVersion":"fixture-legal-v1","clientWindows":[{"minimumHoursBeforeService":24,"refundPercent":100,"rounding":"floor"},{"minimumHoursBeforeService":0,"refundPercent":50,"rounding":"floor"}]}')$$, 'P0001', 'POLICY_NOT_CONFIGURED', 'short-window refund fails closed without explicit legal enablement');
@@ -117,7 +117,8 @@ insert into public.payments (id, booking_id, psp, status, gross_amount, platform
 values ('68000000-0000-0000-0000-000000000032', '68000000-0000-0000-0000-000000000031', 'webpay', 'paid', 10001, 0, 0, 10001, 'obs68-order-repaid', 'obs68-payment-repaid', '{"token":"obs68-token-repaid","commit":{"status":"CAPTURED"}}');
 insert into public.payment_refunds (id, payment_id, actor_id, idempotency_key, request_hash, amount_clp, reason, status)
 values ('68000000-0000-0000-0000-000000000033', '68000000-0000-0000-0000-000000000032', '68000000-0000-4000-8000-000000000001', 'obs68-existing-success', 'fixture', 5000, 'fixture prior refund', 'succeeded');
-select is((select amount_clp from public.payment_refunds where id = (select refund_id from public.create_booking_cancellation('68000000-0000-0000-0000-000000000031', '68000000-0000-4000-8000-000000000001', 'remaining balance', 'obs68-remaining-balance', '{"version":"fixture-v1","providerRefund":"full","clientWindows":[{"minimumHoursBeforeService":24,"refundPercent":100,"rounding":"floor"}]}'))), 5001::bigint, 'prior refunds reduce the remaining refundable balance');
+select ok((select refund_id is not null from public.create_booking_cancellation('68000000-0000-0000-0000-000000000031', '68000000-0000-4000-8000-000000000001', 'remaining balance', 'obs68-remaining-balance', '{"version":"fixture-v1","providerRefund":"full","clientWindows":[{"minimumHoursBeforeService":24,"refundPercent":100,"rounding":"floor"}]}')), 'cancellation returns a durable refund id');
+select is((select amount_clp from public.payment_refunds where payment_id = '68000000-0000-0000-0000-000000000032' and idempotency_key = 'booking-cancel:68000000-0000-4000-8000-000000000001:68000000-0000-0000-0000-000000000031:obs68-remaining-balance'), 5001::bigint, 'prior refunds reduce the remaining refundable balance');
 select is((select count(*)::int from public.payment_refunds where payment_id = '68000000-0000-0000-0000-000000000032'), 2, 'a second refund intent never exceeds the remaining balance');
 
 insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, status, payment_status, confirmation_status, amount_clp)

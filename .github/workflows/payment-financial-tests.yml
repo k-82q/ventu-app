@@ -19,6 +19,7 @@ on:
       - "supabase/migrations/**"
       - "supabase/tests/payment-*.sql"
       - "supabase/tests/booking-cancel.sql"
+      - "supabase/tests/confirmed-reviews.sql"
       - "supabase/tests/obs83-admin-read.sql"
       - ".github/workflows/payment-financial-tests.yml"
   push:
@@ -49,6 +50,8 @@ jobs:
         run: supabase test db supabase/tests/payment-events.sql
       - name: Run payment refund pgTAP suite
         run: supabase test db supabase/tests/payment-refunds.sql
+      - name: Run OBS-86 confirmed reviews pgTAP suite
+        run: supabase test db supabase/tests/confirmed-reviews.sql
       - name: Run OBS-68 booking cancellation pgTAP suite
         run: supabase test db supabase/tests/booking-cancel.sql
       - name: Run OBS-83 administrative read pgTAP suite

@@ -5,6 +5,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-86 · Validación server-side de reseñas: exige cliente y proveedor reales,
+  reserva completada y confirmación `confirmed`, conserva la unicidad por
+  reserva, actualiza el rating existente y bloquea mutaciones directas de
+  clientes.
 - OBS-68 · Comando backend de cancelación participante, con política de
   reembolso versionada fail-closed, lock de booking, idempotencia, auditoría y
   creación durable de intención `payment_refunds`; el ejecutor administrativo

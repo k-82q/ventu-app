@@ -1,0 +1,34 @@
+name: OBS-74 moderation tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/_shared/moderation.ts"
+      - "supabase/functions/admin-user-suspend/**"
+      - "supabase/functions/admin-service-active/**"
+      - "supabase/functions/tests/admin-moderation.test.ts"
+      - "supabase/migrations/20261030000400_obs74_admin_moderation.sql"
+      - "supabase/tests/obs74-admin-moderation.sql"
+  push:
+    branches: [feature/OBS-74-admin-moderation-backend]
+
+jobs:
+  deno:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v1
+        with:
+          deno-version: v2.x
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.120.0
+      - run: deno test --node-modules-dir=auto --minimum-dependency-age=0 --allow-env --allow-net supabase/functions/tests/admin-moderation.test.ts
+      - name: Start isolated Supabase database
+        run: supabase db start
+      - name: Enable pgTAP
+        run: supabase db query --local "create extension if not exists pgtap with schema extensions; alter database postgres set search_path = public, extensions;"
+      - run: supabase test db supabase/tests/obs74-admin-moderation.sql
+      - name: Stop isolated Supabase database
+        if: always()
+        run: supabase stop --no-backup

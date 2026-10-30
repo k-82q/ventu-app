@@ -2,6 +2,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.117.2";
 import { requireIdempotencyKey } from "../_shared/idempotency.ts";
 import { corsHeaders } from "../_shared/http.ts";
 import { type CancellationPolicy, loadCancellationPolicy } from "./policy.ts";
+import { requireActiveActor } from "../_shared/moderation.ts";
 
 export type CancellationCommandInput = {
   bookingId: string;
@@ -102,6 +103,7 @@ function adminClient() {
 async function cancel(
   input: CancellationCommandInput,
 ): Promise<CancellationCommandResult> {
+  await requireActiveActor(adminClient(), input.actorId);
   const policy: CancellationPolicy | null = loadCancellationPolicy();
   if (!policy) throw new Error("POLICY_NOT_CONFIGURED");
   const { data, error } = await adminClient().rpc(
@@ -133,6 +135,7 @@ function mapError(
   error: unknown,
 ): { status: number; code: string; message: string } {
   const message = errorMessage(error);
+  if (message.includes("SUSPENDED_ACTOR")) return { status: 403, code: "SUSPENDED_ACTOR", message: "Tu cuenta está suspendida." };
   const mappings: Record<string, [number, string]> = {
     BOOKING_NOT_FOUND: [404, "BOOKING_NOT_FOUND"],
     BOOKING_FORBIDDEN: [403, "FORBIDDEN"],

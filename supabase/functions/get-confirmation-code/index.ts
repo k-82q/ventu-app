@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.117.2";
 import { decryptConfirmationCode } from "../confirmation-codes/secure-code.ts";
+import { requireActiveActor } from "../_shared/moderation.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const corsHeaders = {
@@ -41,6 +42,7 @@ type LookupResult =
 
 async function lookupConfirmation(bookingId: string, userId: string): Promise<LookupResult> {
   const client = adminClient();
+  await requireActiveActor(client, userId);
   const { data: booking, error: bookingError } = await client
     .from("bookings")
     .select("client_id")
@@ -103,12 +105,14 @@ export async function createGetConfirmationCodeHandler(
     let result: LookupResult;
     try {
       result = await lookup(bookingId, userId);
-    } catch {
+    } catch (error) {
+      if (error instanceof Error && error.message.includes("SUSPENDED_ACTOR")) return response({ error: "suspended_actor" }, 403);
       return response({ error: "lookup_failed" }, 500);
     }
     if (result.kind === "not_found") return response({ error: "not_found" }, 404);
     if (result.kind === "forbidden") return response({ error: "forbidden" }, 403);
     if (result.kind === "not_available") return response({ error: "not_available" }, 409);
+    if (result.kind !== "available") return response({ error: "not_available" }, 409);
     return response({ code: result.code, expiresAt: result.expiresAt }, 200);
   };
 }

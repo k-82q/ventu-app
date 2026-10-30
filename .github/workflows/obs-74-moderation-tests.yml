@@ -26,8 +26,10 @@ jobs:
       - run: deno test --node-modules-dir=auto --minimum-dependency-age=0 --allow-env --allow-net supabase/functions/tests/admin-moderation.test.ts
       - name: Start isolated Supabase database
         run: supabase db start
-      - name: Enable pgTAP
-        run: supabase db query --local "create extension if not exists pgtap with schema extensions; alter database postgres set search_path = public, extensions;"
+      - name: Enable pgTAP extension
+        run: supabase db query --local "create extension if not exists pgtap with schema extensions;"
+      - name: Configure pgTAP search path
+        run: supabase db query --local "alter database postgres set search_path = public, extensions;"
       - run: supabase test db supabase/tests/obs74-admin-moderation.sql
       - name: Stop isolated Supabase database
         if: always()

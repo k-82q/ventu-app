@@ -91,7 +91,7 @@ select throws_ok($$delete from public.reviews where booking_id = '86000000-0000-
 reset role;
 
 reset request.jwt.claim.sub;
-set local role service_role;
+set role service_role;
 select ok(current_user = 'service_role', 'service_role test runs under service_role');
 select ok(auth.uid() is null, 'service_role test has no authenticated user');
 select throws_ok(
@@ -113,8 +113,8 @@ select value from dblink(
   'obs86_race_b',
   $$select set_config('request.jwt.claim.sub', '86000000-0000-4000-8000-000000000001', false)$$
 ) as t(value text);
-select dblink_send_query('obs86_race_a', $$select public.obs86_try_review('86000000-0000-4000-8000-000000000010', '86000000-0000-4000-8000-000000000012', '86000000-0000-4000-8000-000000000001', '86000000-0000-4000-8000-000000000002', 4)$$);
-select dblink_send_query('obs86_race_b', $$select public.obs86_try_review('86000000-0000-4000-8000-000000000010', '86000000-0000-4000-8000-000000000013', '86000000-0000-4000-8000-000000000001', '86000000-0000-4000-8000-000000000002', 4)$$);
+select dblink_send_query('obs86_race_a', $$select public.obs86_try_review('86000000-0000-4000-8000-000000000010', '86000000-0000-4000-8000-000000000012', '86000000-0000-4000-8000-000000000001', '86000000-0000-4000-8000-000000000002', 4::smallint)$$);
+select dblink_send_query('obs86_race_b', $$select public.obs86_try_review('86000000-0000-4000-8000-000000000010', '86000000-0000-4000-8000-000000000013', '86000000-0000-4000-8000-000000000001', '86000000-0000-4000-8000-000000000002', 4::smallint)$$);
 create temporary table obs86_race_results(value text);
 insert into obs86_race_results(value)
   select value from dblink_get_result('obs86_race_a') as t(value text);

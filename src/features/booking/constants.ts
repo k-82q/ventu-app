@@ -29,6 +29,7 @@ export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, StatusLabel> = {
   failed: { text: "Fallido", tone: "destructive" },
   cancelled: { text: "Cancelado", tone: "neutral" },
   refund_pending: { text: "Reembolso en proceso", tone: "warning" },
+  partially_refunded: { text: "Reembolso parcial confirmado", tone: "neutral" },
   refunded: { text: "Reembolsado", tone: "neutral" },
 };
 

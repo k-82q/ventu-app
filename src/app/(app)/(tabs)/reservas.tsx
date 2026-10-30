@@ -30,6 +30,7 @@ const PAYMENT_LABEL: Partial<Record<PaymentStatus, string>> = {
   release_pending: "Liberación en proceso",
   released: "Pago liberado al maestro",
   refund_pending: "Reembolso en proceso",
+  partially_refunded: "Reembolso parcial confirmado",
   refunded: "Reembolsado",
   failed: "Pago fallido",
 };

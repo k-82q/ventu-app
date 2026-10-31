@@ -3,6 +3,7 @@
 // para la lectura autenticada del cliente; nunca lo envía al outbox.
 
 import { createClient } from "npm:@supabase/supabase-js@2.117.2";
+import { requireActiveActor } from "../_shared/moderation.ts";
 import { generateSixDigitCode, sha256Hex } from "../confirmation-codes/crypto.ts";
 import { encryptConfirmationCode } from "../confirmation-codes/secure-code.ts";
 
@@ -89,6 +90,7 @@ function rpcMessage(error: unknown): string {
 
 function mapRpcError(error: unknown): { status: number; error: string } {
   const message = rpcMessage(error);
+  if (message.includes("SUSPENDED_ACTOR")) return { status: 403, error: "suspended_actor" };
   if (message.includes("BOOKING_NOT_FOUND")) return { status: 404, error: "not_found" };
   if (message.includes("BOOKING_FORBIDDEN")) return { status: 403, error: "forbidden" };
   if (message.includes("INVALID_BOOKING_STATE")) return { status: 409, error: "invalid_booking_state" };
@@ -108,6 +110,7 @@ function adminClient() {
 }
 
 async function requestConfirmation(input: RequestConfirmationInput): Promise<RequestConfirmationResult> {
+  await requireActiveActor(adminClient(), input.actorId);
   const { data, error } = await adminClient().rpc("request_service_confirmation_secure", {
     p_booking_id: input.bookingId,
     p_actor_id: input.actorId,

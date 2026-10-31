@@ -5,6 +5,7 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-74 · Moderación server-side: suspensión/reactivación manual de clientes y proveedores, protección de cuentas administrativas, activación de servicios con evidencia privada validada, auditoría append-only, idempotencia y bloqueo RLS de mutaciones de usuarios suspendidos.
 - OBS-86 · Validación server-side de reseñas: exige cliente y proveedor reales,
   reserva completada y confirmación `confirmed`, conserva la unicidad por
   reserva, actualiza el rating existente y bloquea mutaciones directas de

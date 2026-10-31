@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.117.2";
+import { requireActiveActor } from "../_shared/moderation.ts";
 
 export type BookingStatus =
   | "requested"
@@ -103,6 +104,7 @@ function rpcMessage(error: unknown): string {
 
 function mapRpcError(error: unknown): { status: number; code: string; message: string } {
   const message = rpcMessage(error);
+  if (message.includes("SUSPENDED_ACTOR")) return { status: 403, code: "SUSPENDED_ACTOR", message: "Tu cuenta está suspendida." };
   if (message.includes("BOOKING_NOT_FOUND")) return { status: 404, code: "BOOKING_NOT_FOUND", message: "Reserva no encontrada." };
   if (message.includes("BOOKING_FORBIDDEN")) return { status: 403, code: "FORBIDDEN", message: "No tienes permiso para esta reserva." };
   if (message.includes("BOOKING_STATE_CONFLICT")) return { status: 409, code: "BOOKING_STATE_CONFLICT", message: "La reserva cambió antes de completar la operación." };
@@ -119,6 +121,7 @@ function adminClient() {
 }
 
 async function transition(input: TransitionInput): Promise<TransitionResult> {
+  await requireActiveActor(adminClient(), input.actorId);
   const { data, error } = await adminClient().rpc("transition_booking", {
     p_booking_id: input.bookingId,
     p_actor_id: input.actorId,

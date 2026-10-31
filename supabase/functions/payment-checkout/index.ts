@@ -4,6 +4,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2.117.2";
 import { webpayClient, type PspClient, type PspOrder, type PspResult } from "../_shared/webpay-client.ts";
+import { requireActiveActor } from "../_shared/moderation.ts";
 
 export type CheckoutInput = { bookingId: string; actorId: string; idempotencyKey: string };
 export type CheckoutResult = {
@@ -77,6 +78,7 @@ function adminClient() {
 }
 
 async function checkout(input: CheckoutInput): Promise<CheckoutResult> {
+  await requireActiveActor(adminClient(), input.actorId);
   const { data, error } = await adminClient().rpc("create_payment_checkout", {
     p_booking_id: input.bookingId, p_actor_id: input.actorId, p_idempotency_key: input.idempotencyKey,
   });
@@ -111,6 +113,7 @@ async function attachPspReference(paymentId: string, order: PspOrder): Promise<v
 }
 
 async function loadCommitContext(input: CommitInput): Promise<CommitContext> {
+  await requireActiveActor(adminClient(), input.actorId);
   const { data, error } = await adminClient().rpc("get_payment_checkout", {
     p_payment_id: input.paymentId, p_actor_id: input.actorId, p_token: input.token,
   });
@@ -131,6 +134,7 @@ async function recordCommitResult(input: CommitInput, result: PspResult): Promis
 
 function mapError(error: unknown): { status: number; code: string; message: string } {
   const message = rpcMessage(error);
+  if (message.includes("SUSPENDED_ACTOR")) return { status: 403, code: "SUSPENDED_ACTOR", message: "Tu cuenta está suspendida." };
   if (message.includes("BOOKING_NOT_FOUND")) return { status: 404, code: "BOOKING_NOT_FOUND", message: "Reserva no encontrada." };
   if (message.includes("BOOKING_FORBIDDEN")) return { status: 403, code: "FORBIDDEN", message: "No tienes permiso para esta reserva." };
   if (message.includes("BOOKING_NOT_PAYABLE")) return { status: 409, code: "BOOKING_NOT_PAYABLE", message: "La reserva no está en un estado que admita pago." };

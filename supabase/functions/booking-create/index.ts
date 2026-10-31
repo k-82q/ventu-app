@@ -4,6 +4,7 @@ import { bookingCreatedNotification } from "../_shared/booking-notifications.ts"
 import { HttpError } from "../_shared/http.ts";
 import { notify, supabaseNotifyStore } from "../_shared/notify.ts";
 import { createSupabaseJwtVerifier } from "../_shared/supabase-auth.ts";
+import { requireActiveActor } from "../_shared/moderation.ts";
 function adminClient() {
   return createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "");
 }
@@ -33,6 +34,7 @@ export function createBookingCreateHandler(verifyJwt = createSupabaseJwtVerifier
     handler: async (ctx)=>{
       const input = validate(await ctx.request.json());
       const db = adminClient();
+      await requireActiveActor(db, ctx.userId);
       const { data: service, error: svcErr } = await db.from("services").select("id, provider_id, title, price_clp, is_active").eq("id", input.serviceId).single();
       if (svcErr || !service) {
         throw new HttpError(404, "SERVICE_NOT_FOUND", "Servicio no encontrado.");

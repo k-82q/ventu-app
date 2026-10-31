@@ -5,6 +5,7 @@
 // distinguible, porque ahí ya no hay nada que adivinar.
 
 import { createClient } from "npm:@supabase/supabase-js@2.117.2";
+import { requireActiveActor } from "../_shared/moderation.ts";
 import { sha256Hex, timingSafeEqualHex } from "../confirmation-codes/crypto.ts";
 
 export type ConfirmInput = {
@@ -92,6 +93,7 @@ async function fetchPending(bookingId: string): Promise<PendingConfirmation | nu
 }
 
 async function confirm(input: ConfirmInput): Promise<ConfirmResult> {
+  await requireActiveActor(adminClient(), input.actorId);
   const { data, error } = await adminClient().rpc("confirm_service_completion", {
     p_booking_id: input.bookingId,
     p_actor_id: input.actorId,
@@ -116,6 +118,7 @@ function rpcMessage(error: unknown): string {
 
 function mapRpcError(error: unknown): { status: number; error: string } {
   const message = rpcMessage(error);
+  if (message.includes("SUSPENDED_ACTOR")) return { status: 403, error: "suspended_actor" };
   if (message.includes("BOOKING_NOT_FOUND")) return { status: 404, error: "not_found" };
   if (message.includes("BOOKING_FORBIDDEN")) return { status: 403, error: "forbidden" };
   if (message.includes("BOOKING_STATE_CONFLICT")) return { status: 409, error: "booking_state_conflict" };

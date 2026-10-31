@@ -6,6 +6,7 @@ on:
       - "supabase/functions/payment-checkout/**"
       - "supabase/functions/payment-refund/**"
       - "supabase/functions/payment-webhook/**"
+      - "supabase/functions/payment-release/**"
       - "supabase/functions/admin-payments/**"
       - "supabase/functions/admin-payment-audit/**"
       - "supabase/functions/admin-case-evidence/**"
@@ -37,7 +38,7 @@ jobs:
         with:
           version: 2.120.0
       - run: npm ci
-      - run: deno test --node-modules-dir=auto --minimum-dependency-age=0 --allow-env --allow-net supabase/functions/tests/payment-webhook.test.ts supabase/functions/tests/payment-webhook-ordering.test.ts supabase/functions/tests/payment-checkout.test.ts supabase/functions/tests/payment-refund.test.ts supabase/functions/tests/booking-cancel-policy.test.ts supabase/functions/tests/booking-cancel.test.ts supabase/functions/tests/admin-read-contracts.test.ts
+      - run: deno test --node-modules-dir=auto --minimum-dependency-age=0 --allow-env --allow-net supabase/functions/tests/payment-webhook.test.ts supabase/functions/tests/payment-webhook-ordering.test.ts supabase/functions/tests/payment-checkout.test.ts supabase/functions/tests/payment-refund.test.ts supabase/functions/tests/payment-release.test.ts supabase/functions/tests/booking-cancel-policy.test.ts supabase/functions/tests/booking-cancel.test.ts supabase/functions/tests/admin-read-contracts.test.ts
       - name: Start isolated Supabase database
         run: supabase db start
       - name: Enable pgTAP in isolated database
@@ -50,6 +51,10 @@ jobs:
         run: supabase test db supabase/tests/payment-events.sql
       - name: Run payment refund pgTAP suite
         run: supabase test db supabase/tests/payment-refunds.sql
+      - name: Run OBS-84 payment release pgTAP suite
+        run: supabase test db supabase/tests/payment-release.sql
+      - name: Run OBS-84 concurrent payment release pgTAP suite
+        run: supabase test db supabase/tests/payment-release-concurrency.sql
       - name: Run OBS-86 confirmed reviews pgTAP suite
         run: supabase test db supabase/tests/confirmed-reviews.sql
       - name: Run OBS-68 booking cancellation pgTAP suite

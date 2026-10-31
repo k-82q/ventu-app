@@ -52,7 +52,7 @@ select throws_ok($$select * from public.prepare_payment_release(
 select is((select denial_code from public.prepare_payment_release(
   '84000000-0000-4000-8000-000000000007', '84000000-0000-4000-8000-000000000008',
   '84000000-0000-4000-8000-000000000002', 44000,
-  '84000000-0000-4000-8000-000000000001', 'obs84-hold'), 'PAYOUT_HOLD_ACTIVE', 'active hold denies preparation');
+  '84000000-0000-4000-8000-000000000001', 'obs84-hold')), 'PAYOUT_HOLD_ACTIVE', 'active hold denies preparation');
 select is((select count(*)::int from public.payout_release_audit_events where event_type = 'release_denied' and idempotency_key = 'payment-release-prepare:obs84-hold'), 1, 'denial is audited');
 
 update public.support_cases
@@ -65,7 +65,7 @@ where id = '84000000-0000-4000-8000-000000000011';
 select is((select decision from public.prepare_payment_release(
   '84000000-0000-4000-8000-000000000007', '84000000-0000-4000-8000-000000000008',
   '84000000-0000-4000-8000-000000000002', 44000,
-  '84000000-0000-4000-8000-000000000001', 'obs84-prepare'), 'prepared', 'eligible release is durably prepared');
+  '84000000-0000-4000-8000-000000000001', 'obs84-prepare')), 'prepared', 'eligible release is durably prepared');
 select is((select status::text from public.payout_release_intents where booking_id = '84000000-0000-4000-8000-000000000007'), 'manual_pending', 'preparation reuses the OBS75 intent state');
 select is((select count(*)::int from public.payout_release_intents where booking_id = '84000000-0000-4000-8000-000000000007'), 1, 'preparation does not duplicate the manual intent');
 select is((select count(*)::int from public.payout_release_audit_events where event_type = 'release_prepared'), 1, 'preparation is audited');
@@ -90,7 +90,7 @@ where booking_id = '84000000-0000-4000-8000-000000000007';
 select is((select denial_code from public.prepare_payment_release(
   '84000000-0000-4000-8000-000000000007', '84000000-0000-4000-8000-000000000008',
   '84000000-0000-4000-8000-000000000002', 44000,
-  '84000000-0000-4000-8000-000000000001', 'obs84-cancelled'), 'RELEASE_INTENT_CANCELLED', 'cancelled intent is denied');
+  '84000000-0000-4000-8000-000000000001', 'obs84-cancelled')), 'RELEASE_INTENT_CANCELLED', 'cancelled intent is denied');
 
 update public.payout_release_intents
 set status = 'blocked_by_hold'
@@ -98,7 +98,7 @@ where booking_id = '84000000-0000-4000-8000-000000000007';
 select is((select denial_code from public.prepare_payment_release(
   '84000000-0000-4000-8000-000000000007', '84000000-0000-4000-8000-000000000008',
   '84000000-0000-4000-8000-000000000002', 44000,
-  '84000000-0000-4000-8000-000000000001', 'obs84-blocked'), 'RELEASE_INTENT_BLOCKED_BY_HOLD', 'blocked intent is denied');
+  '84000000-0000-4000-8000-000000000001', 'obs84-blocked')), 'RELEASE_INTENT_BLOCKED_BY_HOLD', 'blocked intent is denied');
 
 update public.payout_release_intents
 set status = 'manual_paid', approved_by = '84000000-0000-4000-8000-000000000001',
@@ -107,7 +107,7 @@ where booking_id = '84000000-0000-4000-8000-000000000007';
 select is((select denial_code from public.prepare_payment_release(
   '84000000-0000-4000-8000-000000000007', '84000000-0000-4000-8000-000000000008',
   '84000000-0000-4000-8000-000000000002', 44000,
-  '84000000-0000-4000-8000-000000000001', 'obs84-paid'), 'RELEASE_ALREADY_COMPLETED', 'manual-paid intent is denied');
+  '84000000-0000-4000-8000-000000000001', 'obs84-paid')), 'RELEASE_ALREADY_COMPLETED', 'manual-paid intent is denied');
 
 update public.payout_release_intents
 set status = 'manual_pending', approved_by = null, transfer_reference = null, paid_at = null
@@ -116,7 +116,7 @@ where booking_id = '84000000-0000-4000-8000-000000000007';
 select is((select denial_code from public.prepare_payment_release(
   '84000000-0000-4000-8000-000000000007', '84000000-0000-4000-8000-000000000008',
   '84000000-0000-4000-8000-000000000002', 43000,
-  '84000000-0000-4000-8000-000000000001', 'obs84-wrong-amount'), 'RELEASE_AMOUNT_PROVIDER_MISMATCH', 'wrong amount is denied');
+  '84000000-0000-4000-8000-000000000001', 'obs84-wrong-amount')), 'RELEASE_AMOUNT_PROVIDER_MISMATCH', 'wrong amount is denied');
 select is((select count(*)::int from public.payout_release_audit_events where event_type = 'release_denied'), 5, 'all denials are audited');
 select is((select count(*)::int from public.ledger_entries where booking_id = '84000000-0000-4000-8000-000000000007'), 0, 'preparation does not write financial ledger entries');
 select is((select count(*)::int from public.payout_release_audit_events where event_type = 'manual_release_paid'), 0, 'preparation does not use manual-paid operation');

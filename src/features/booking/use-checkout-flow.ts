@@ -9,16 +9,10 @@ import { useState } from "react";
 import * as WebBrowser from "expo-web-browser";
 import * as Linking from "expo-linking";
 import { useStartCheckout, useCommitCheckout } from "./payment-queries";
+import { checkoutReturn } from "./checkout-return";
 
 const GENERIC_ERROR = "No pudimos iniciar el pago. Intenta de nuevo.";
 const INCOMPLETE_ERROR = "No completaste el pago. Puedes intentarlo de nuevo.";
-const CONFIRM_ERROR = "No pudimos confirmar el pago con el banco. Intenta de nuevo o contáctanos.";
-
-function tokenFromReturnUrl(url: string): string | undefined {
-  const { queryParams } = Linking.parse(url);
-  const token = queryParams?.token;
-  return typeof token === "string" ? token : undefined;
-}
 
 export function useCheckoutFlow() {
   const start = useStartCheckout();
@@ -36,12 +30,12 @@ export function useCheckoutFlow() {
         setError(INCOMPLETE_ERROR);
         return;
       }
-      const token = tokenFromReturnUrl(session.url);
-      if (!token) {
-        setError(CONFIRM_ERROR);
+      const decision = checkoutReturn(Linking.parse(session.url).queryParams);
+      if (decision.kind !== "commit") {
+        setError(INCOMPLETE_ERROR);
         return;
       }
-      await commit.mutateAsync({ paymentId: checkout.paymentId, token });
+      await commit.mutateAsync({ paymentId: checkout.paymentId, token: decision.token });
     } catch (err) {
       setError(err instanceof Error ? err.message : GENERIC_ERROR);
     }

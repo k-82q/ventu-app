@@ -1,6 +1,6 @@
 /**
  * Notificaciones y preferencias — lecturas desde Supabase.
- * RLS: notifications_select_own, notification_prefs_select_own.
+ * RLS: notifications_select_own, notification_prefs_select_own/insert_own/update_own.
  */
 
 import { supabase } from "@/lib/supabase";
@@ -69,4 +69,18 @@ export async function getNotificationPrefs(): Promise<NotificationPref[]> {
     description: meta.description,
     enabled: known.get(key) ?? true,
   }));
+}
+
+/** Upsert sobre la PK (profile_id, key); `profile_id` no tiene default. */
+export async function setNotificationPref(input: { key: string; enabled: boolean }): Promise<void> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Sin sesión activa.");
+
+  const { error } = await supabase
+    .from("notification_prefs")
+    .upsert(
+      { profile_id: user.id, key: input.key, enabled: input.enabled },
+      { onConflict: "profile_id,key" },
+    );
+  if (error) throw new Error(`Preferencias: ${error.message}`);
 }

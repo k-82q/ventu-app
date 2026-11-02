@@ -31,6 +31,7 @@ export {
   setDefaultAddress,
   deleteAddress,
   updateDefaultComuna,
+  updatePersonalData,
 } from "./account";
 export type { CreateAddressInput } from "./account";
 

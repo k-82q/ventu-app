@@ -1,16 +1,17 @@
 /**
- * Datos personales del cliente. Solo lectura por ahora: la edición
- * llega con la auth real. Cada dato es una fila etiqueta / valor.
+ * Datos personales del cliente. Cada dato es una fila etiqueta / valor;
+ * nombre y móvil se editan en una hoja, RUT y correo solo vía Soporte.
  */
 
 import React from "react";
 import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AtSign, IdCard, MapPin, Phone, User } from "lucide-react-native";
-import { Avatar, Card, Divider, Skeleton, Text } from "@/theme/components.native";
+import { Avatar, Button, Card, Divider, Skeleton, Text } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
 import { space } from "@/theme/tokens";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { PersonalDataSheet } from "@/components/PersonalDataSheet";
 import { useUserProfile } from "@/features/account/queries";
 
 export default function DatosPersonales() {
@@ -18,6 +19,7 @@ export default function DatosPersonales() {
   const insets = useSafeAreaInsets();
   const profile = useUserProfile();
   const p = profile.data;
+  const [editing, setEditing] = React.useState(false);
 
   const rows = p
     ? ([
@@ -41,6 +43,7 @@ export default function DatosPersonales() {
               <Text variant="title">{p.name}</Text>
               <Text variant="bodySm" tone="muted">{p.memberSince}</Text>
             </View>
+            <Button size="sm" variant="outline" onPress={() => setEditing(true)}>Editar</Button>
           </Card>
         ) : (
           <Skeleton w="100%" h={76} />
@@ -51,21 +54,7 @@ export default function DatosPersonales() {
             {rows.map(([Icon, label, value], i) => (
               <React.Fragment key={label}>
                 {i > 0 && <Divider />}
-                <View
-                  style={{
-                    paddingHorizontal: space[3],
-                    paddingVertical: space[3],
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: space[3],
-                  }}
-                >
-                  <Icon size={18} color={c.mutedForeground} strokeWidth={2} />
-                  <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
-                    <Text variant="label" tone="muted" style={{ fontSize: 10 }}>{label}</Text>
-                    <Text variant="body" style={{ fontFamily: "Inter-Bold" }}>{value}</Text>
-                  </View>
-                </View>
+                <InfoRow Icon={Icon} label={label} value={value} />
               </React.Fragment>
             ))}
           </Card>
@@ -78,6 +67,28 @@ export default function DatosPersonales() {
           contra tu identidad.
         </Text>
       </ScrollView>
+
+      {p ? (
+        <PersonalDataSheet
+          key={editing ? "open" : "closed"}
+          visible={editing}
+          initial={{ fullName: p.name, phone: p.phone }}
+          onClose={() => setEditing(false)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function InfoRow({ Icon, label, value }: { Icon: typeof User; label: string; value: string }) {
+  const c = useTheme();
+  return (
+    <View style={{ padding: space[3], flexDirection: "row", alignItems: "center", gap: space[3] }}>
+      <Icon size={18} color={c.mutedForeground} strokeWidth={2} />
+      <View style={{ flex: 1, minWidth: 0, gap: 1 }}>
+        <Text variant="label" tone="muted" style={{ fontSize: 10 }}>{label}</Text>
+        <Text variant="body" style={{ fontFamily: "Inter-Bold" }}>{value}</Text>
+      </View>
     </View>
   );
 }

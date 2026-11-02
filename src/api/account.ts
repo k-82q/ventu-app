@@ -1,6 +1,7 @@
 /**
  * Cuenta del usuario — lecturas desde Supabase.
- * RLS: profiles_select_own, addresses_select_own, payment_methods_select_own.
+ * RLS: profiles_select_own, addresses_select_own, payment_methods_select_own;
+ * escrituras propias vía profiles_update_own.
  */
 
 import { supabase } from "@/lib/supabase";
@@ -158,4 +159,16 @@ export async function updateDefaultComuna(comunaId: string): Promise<void> {
     .update({ default_comuna_id: comunaId })
     .eq("id", user.id);
   if (error) throw new Error(`Comuna: ${error.message}`);
+}
+
+/** Nombre y móvil (ya validados con `personalDataSchema`); RUT y correo no se tocan. */
+export async function updatePersonalData(input: { fullName: string; phone: string | null }): Promise<void> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Sin sesión activa.");
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ full_name: input.fullName, phone: input.phone })
+    .eq("id", user.id);
+  if (error) throw new Error(`Datos personales: ${error.message}`);
 }

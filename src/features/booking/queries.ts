@@ -108,3 +108,27 @@ export const useSignCompletion = () => {
     },
   });
 };
+
+/**
+ * Cancelar la reserva (cliente o maestro). Bloqueada offline como en OBS-70
+ * y sin reintento automático: el usuario reintenta con la misma key del intento.
+ */
+export const useCancelBooking = () => {
+  const qc = useQueryClient();
+  const invalidate = (bookingId: string) => {
+    qc.invalidateQueries({ queryKey: ["bookings"] });
+    qc.invalidateQueries({ queryKey: ["booking", bookingId] });
+    qc.invalidateQueries({ queryKey: ["maestro-visits"] });
+    qc.invalidateQueries({ queryKey: ["job-requests"] });
+    qc.invalidateQueries({ queryKey: ["booking-permissions"] });
+  };
+  return {
+    invalidate,
+    ...useMutation({
+      mutationFn: (input: api.CancelBookingInput) => runOnlineAction(() => api.cancelBooking(input)),
+      retry: false,
+      networkMode: "always",
+      onSuccess: (_result, input) => invalidate(input.bookingId),
+    }),
+  };
+};

@@ -69,6 +69,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - M2 · `cuenta/documentos` muestra los documentos legales publicados
   (`getPublishedLegalDocuments`) y abre su texto en `LegalDocumentSheet`, con
   estados de carga, vacío y error. Se quitan las filas fijas con toast.
+- M5 · Hoja móvil para cancelar una reserva (cliente o maestro) vía
+  `booking-cancel`: motivo 1–500, una `Idempotency-Key` por intento (se
+  mantiene en el reintento manual y se regenera si cambia el motivo),
+  bloqueada offline como OBS-70 y sin reintento automático. Muestra solo el
+  `paymentStatus` del backend (sin calcular montos) y no promete reembolsos en
+  `refund_pending`; `CANCELLATION_REQUIRES_SUPPORT` deriva a Soporte. Tests en
+  `scripts/booking-cancel.test.mjs`.
 - OBS-74 · Moderación server-side: suspensión/reactivación manual de clientes y proveedores, protección de cuentas administrativas, activación de servicios con evidencia privada validada, auditoría append-only, idempotencia y bloqueo RLS de mutaciones de usuarios suspendidos.
 - OBS-86 · Validación server-side de reseñas: exige cliente y proveedor reales,
   reserva completada y confirmación `confirmed`, conserva la unicidad por

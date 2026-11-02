@@ -22,6 +22,10 @@ export {
 } from "./catalog-providers";
 export type { FeaturedService } from "./types";
 
+// ── Cancelación (Edge Function) ─────────────────────────────────
+export { cancelBooking } from "./booking-cancel";
+export type { BookingCancellation, CancelBookingInput } from "./booking-cancel";
+
 // ── Cuenta (Supabase) ───────────────────────────────────────────
 export {
   getUserProfile,

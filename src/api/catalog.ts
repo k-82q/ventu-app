@@ -41,7 +41,7 @@ export async function getCategories(): Promise<Category[]> {
 
 export async function getCategoryBySlug(
   slug: string,
-): Promise<Category | undefined> {
+): Promise<Category | null> {
   const { data: cat, error } = await supabase
     .from("categories")
     .select("id, slug, name, icon")
@@ -49,7 +49,7 @@ export async function getCategoryBySlug(
     .eq("is_active", true)
     .maybeSingle();
   if (error) throw new Error(`Categoría: ${error.message}`);
-  if (!cat) return undefined;
+  if (!cat) return null;
 
   const { data: svcs, error: e2 } = await supabase
     .from("services")

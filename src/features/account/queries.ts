@@ -67,3 +67,13 @@ export const useUpdateDefaultComuna = () => {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["user-profile"] }),
   });
 };
+
+/** Guardar nombre y móvil; refresca el perfil al terminar. */
+export const useUpdatePersonalData = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.updatePersonalData,
+    retry: false,
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["user-profile"] }),
+  });
+};

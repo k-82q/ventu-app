@@ -14,6 +14,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   holds, pero permanece fail-closed sin PSP de transferencias y no mueve dinero.
 
 ### Added
+- M3 · `cuenta/datos-personales` permite editar nombre y móvil (zod con
+  `features/booking/phone.ts`, móvil guardado en E.164) vía
+  `profiles_update_own`; RUT y correo siguen de solo lectura.
 - M1 · Preferencias de notificación persistentes: upsert en `notification_prefs`
   (PK `profile_id,key`) con update optimista, rollback y toast si falla.
 - M2 · `cuenta/documentos` muestra los documentos legales publicados

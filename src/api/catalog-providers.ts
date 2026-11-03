@@ -182,11 +182,11 @@ export async function searchProviders(query: string): Promise<Provider[]> {
   return providersByIds([...minServices.keys()], minServices);
 }
 
-export async function getProvider(id: string, serviceId?: string): Promise<Provider | undefined> {
+export async function getProvider(id: string, serviceId?: string): Promise<Provider | null> {
   const { data: p, error } = await supabase
     .from("profiles").select(PROF_SEL).eq("id", id).maybeSingle();
   if (error) throw new Error(`Proveedor: ${error.message}`);
-  if (!p) return undefined;
+  if (!p) return null;
 
   let svcQuery = supabase.from("services").select("id, title, price_clp")
     .eq("provider_id", id).eq("is_active", true);
@@ -209,11 +209,11 @@ export async function getProvider(id: string, serviceId?: string): Promise<Provi
 
 export async function getProviderProfile(
   id: string,
-): Promise<ProviderProfile | undefined> {
+): Promise<ProviderProfile | null> {
   const { data: p, error } = await supabase
     .from("profiles").select(PROF_DETAIL_SEL).eq("id", id).maybeSingle();
   if (error) throw new Error(`Perfil proveedor: ${error.message}`);
-  if (!p) return undefined;
+  if (!p) return null;
 
   const [svcRes, revRes] = await Promise.all([
     supabase.from("services").select("id, title, price_clp, warranty_months")

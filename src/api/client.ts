@@ -64,7 +64,7 @@ export { getPublishedLegalDocuments } from "./legal";
 export type { LegalDocument } from "./legal";
 
 // ── Notificaciones (Supabase) ───────────────────────────────────
-export { getNotifications, getNotificationPrefs, markNotificationRead } from "./notifications-api";
+export { getNotifications, getNotificationPrefs, markNotificationRead, setNotificationPref } from "./notifications-api";
 export { createSupportCase, getSupportCase, listSupportCases, getSupportEvidenceUrl } from "./support";
 export type { CaseCategory, SupportCase, SupportCaseSummary } from "./support";
 

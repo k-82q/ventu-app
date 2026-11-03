@@ -156,7 +156,7 @@ function CustodyNotes({ failed }: { failed: boolean }) {
 
 type LoadedProvider = NonNullable<ReturnType<typeof useProvider>["data"]>;
 
-function ChosenProvider({ provider: p, serviceSelected, onChange }: { provider: LoadedProvider | undefined; serviceSelected: boolean; onChange: () => void }) {
+function ChosenProvider({ provider: p, serviceSelected, onChange }: { provider: LoadedProvider | null | undefined; serviceSelected: boolean; onChange: () => void }) {
   if (!p) return <Skeleton w="100%" h={68} />;
   return (
     <View style={{ gap: space[2] }}>

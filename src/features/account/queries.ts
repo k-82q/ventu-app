@@ -5,6 +5,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "@/api/client";
 import { getUserRoles } from "@/api/profiles";
+import type { NotificationPref } from "@/api/types";
 import { useAuth } from "@/providers/AuthProvider";
 
 export const useUserProfile = () =>
@@ -15,6 +16,25 @@ export const usePaymentMethods = () =>
 
 export const useNotificationPrefs = () =>
   useQuery({ queryKey: ["notification-prefs"], queryFn: api.getNotificationPrefs });
+
+/** Interruptor optimista: cambia la caché al tiro y vuelve atrás si el upsert falla. */
+export const useSetNotificationPref = () => {
+  const qc = useQueryClient();
+  const queryKey = ["notification-prefs"];
+  return useMutation({
+    mutationFn: api.setNotificationPref,
+    retry: false,
+    onMutate: async ({ key, enabled }) => {
+      await qc.cancelQueries({ queryKey });
+      const previous = qc.getQueryData<NotificationPref[]>(queryKey);
+      qc.setQueryData<NotificationPref[]>(queryKey, (list) =>
+        list?.map((p) => (p.id === key ? { ...p, enabled } : p)));
+      return { previous };
+    },
+    onError: (_error, _input, ctx) => qc.setQueryData(queryKey, ctx?.previous),
+    onSettled: () => qc.invalidateQueries({ queryKey }),
+  });
+};
 
 export const useNotifications = () =>
   useQuery({ queryKey: ["notifications"], queryFn: api.getNotifications });

@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- `getBooking`, `getProvider`, `getProviderProfile` y `getCategoryBySlug`
+  devuelven `null` (no `undefined`) cuando `maybeSingle()` no encuentra fila:
+  TanStack Query v5 rechazaba `undefined` y la query quedaba en error.
+
 - OBS-84 · Preparación de liberación idempotente y auditada reutilizando las
   intenciones de OBS-75; valida confirmación, pago, obligación, proveedor y
   holds, pero permanece fail-closed sin PSP de transferencias y no mueve dinero.
@@ -12,6 +17,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - M3 · `cuenta/datos-personales` permite editar nombre y móvil (zod con
   `features/booking/phone.ts`, móvil guardado en E.164) vía
   `profiles_update_own`; RUT y correo siguen de solo lectura.
+- M1 · Preferencias de notificación persistentes: upsert en `notification_prefs`
+  (PK `profile_id,key`) con update optimista, rollback y toast si falla.
+- M2 · `cuenta/documentos` muestra los documentos legales publicados
+  (`getPublishedLegalDocuments`) y abre su texto en `LegalDocumentSheet`, con
+  estados de carga, vacío y error. Se quitan las filas fijas con toast.
 - OBS-74 · Moderación server-side: suspensión/reactivación manual de clientes y proveedores, protección de cuentas administrativas, activación de servicios con evidencia privada validada, auditoría append-only, idempotencia y bloqueo RLS de mutaciones de usuarios suspendidos.
 - OBS-86 · Validación server-side de reseñas: exige cliente y proveedor reales,
   reserva completada y confirmación `confirmed`, conserva la unicidad por
@@ -441,6 +451,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   de almacenamiento (P-16).
 
 ### Fixed
+- Checkout móvil · el retorno de Webpay con `outcome=aborted` (TBK_TOKEN o
+  expiración sin token) ya no hace commit y muestra "No completaste el pago";
+  solo `outcome=ok` con token confirma. Decisión extraída a `checkout-return.ts`
+  con test en `scripts/checkout-return.test.mjs`.
 - OBS-64 · Las resoluciones administrativas de incidencias ahora validan el
   catálogo y el rol, persisten motivo, operación financiera idempotente y
   auditoría, y mantienen abierto el caso mientras un refund no esté confirmado.

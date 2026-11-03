@@ -79,14 +79,14 @@ export async function getBookings(): Promise<Booking[]> {
   return (data ?? []).map((r) => mapBooking(r as unknown as Row));
 }
 
-export async function getBooking(id: string): Promise<Booking | undefined> {
+export async function getBooking(id: string): Promise<Booking | null> {
   const { data, error } = await supabase
     .from("bookings")
     .select(BOOKING_SELECT)
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(`Reserva: ${error.message}`);
-  if (!data) return undefined;
+  if (!data) return null;
   return mapBooking(data as unknown as Row);
 }
 

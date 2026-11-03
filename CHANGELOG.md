@@ -4,6 +4,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- `getBooking`, `getProvider`, `getProviderProfile` y `getCategoryBySlug`
+  devuelven `null` (no `undefined`) cuando `maybeSingle()` no encuentra fila:
+  TanStack Query v5 rechazaba `undefined` y la query quedaba en error.
+
 - OBS-84 · Preparación de liberación idempotente y auditada reutilizando las
   intenciones de OBS-75; valida confirmación, pago, obligación, proveedor y
   holds, pero permanece fail-closed sin PSP de transferencias y no mueve dinero.

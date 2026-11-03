@@ -14,6 +14,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   holds, pero permanece fail-closed sin PSP de transferencias y no mueve dinero.
 
 ### Added
+- M2 · `cuenta/documentos` muestra los documentos legales publicados
+  (`getPublishedLegalDocuments`) y abre su texto en `LegalDocumentSheet`, con
+  estados de carga, vacío y error. Se quitan las filas fijas con toast.
 - OBS-74 · Moderación server-side: suspensión/reactivación manual de clientes y proveedores, protección de cuentas administrativas, activación de servicios con evidencia privada validada, auditoría append-only, idempotencia y bloqueo RLS de mutaciones de usuarios suspendidos.
 - OBS-86 · Validación server-side de reseñas: exige cliente y proveedor reales,
   reserva completada y confirmación `confirmed`, conserva la unicidad por

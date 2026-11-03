@@ -446,6 +446,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   de almacenamiento (P-16).
 
 ### Fixed
+- Checkout móvil · el retorno de Webpay con `outcome=aborted` (TBK_TOKEN o
+  expiración sin token) ya no hace commit y muestra "No completaste el pago";
+  solo `outcome=ok` con token confirma. Decisión extraída a `checkout-return.ts`
+  con test en `scripts/checkout-return.test.mjs`.
 - OBS-64 · Las resoluciones administrativas de incidencias ahora validan el
   catálogo y el rol, persisten motivo, operación financiera idempotente y
   auditoría, y mantienen abierto el caso mientras un refund no esté confirmado.

@@ -28,4 +28,4 @@ jobs:
       - name: TypeScript validation
         run: node node_modules/typescript/bin/tsc --noEmit
       - name: Run OTP validation
-        run: node --experimental-strip-types scripts/otp.test.mjs
+        run: node --experimental-strip-types scripts/otp.test.mjs && node --experimental-strip-types scripts/checkout-return.test.mjs

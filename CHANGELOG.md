@@ -14,6 +14,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   holds, pero permanece fail-closed sin PSP de transferencias y no mueve dinero.
 
 ### Added
+- M1 · Preferencias de notificación persistentes: upsert en `notification_prefs`
+  (PK `profile_id,key`) con update optimista, rollback y toast si falla.
 - M2 · `cuenta/documentos` muestra los documentos legales publicados
   (`getPublishedLegalDocuments`) y abre su texto en `LegalDocumentSheet`, con
   estados de carga, vacío y error. Se quitan las filas fijas con toast.

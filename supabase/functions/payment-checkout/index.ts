@@ -15,7 +15,7 @@ export type CheckoutResult = {
   pspReference: string;
   pspClaimed: boolean;
 };
-type CommitInput = { action: "commit" | "status"; paymentId: string; token: string; actorId: string };
+type CommitInput = { action: "commit" | "status" | "abort"; paymentId: string; token: string; actorId: string };
 type CommitContext = { paymentId: string; bookingId: string; status: string; grossAmount: number };
 
 type Dependencies = {
@@ -29,6 +29,9 @@ type Dependencies = {
 };
 
 const FORBIDDEN_FIELDS = ["actorId", "actor_id", "p_actor_id", "userId", "user_id", "amountClp", "amount_clp", "grossAmount", "gross_amount", "amount"];
+// Transbank answers 422 with this message when the buyer abandoned the form;
+// it is the only evidence `record_payment_checkout_result` accepts for 'abort'.
+const ABORTED_EVIDENCE = { error_message: "Transaction has an invalid finished state: aborted" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, idempotency-key",
@@ -172,7 +175,10 @@ export function createPaymentCheckoutHandler(dependencies: Dependencies = {}) {
       const actionInput = { ...input, actorId } as CommitInput;
       try {
         const context = await loadContext(actionInput);
-        const result = actionInput.action === "commit" ? await psp.commit(actionInput.token) : await psp.status(actionInput.token);
+        const result = actionInput.action === "commit"
+          ? await psp.commit(actionInput.token).catch((error) => { if (rpcMessage(error) === "WEBPAY_TRANSACTION_ABORTED") return null; throw error; })
+          : await psp.status(actionInput.token);
+        if (!result) return response({ ok: true, data: { ...context, status: await recordResult({ ...actionInput, action: "abort" }, ABORTED_EVIDENCE) } }, 200);
         const status = await recordResult(actionInput, result);
         return response({ ok: true, data: { ...context, status, pspResponse: result } }, 200);
       } catch (error) { const mapped = mapError(error); return errorResponse(mapped.status, mapped.code, mapped.message); }

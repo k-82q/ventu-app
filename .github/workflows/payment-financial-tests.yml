@@ -12,6 +12,7 @@ on:
       - "supabase/functions/admin-case-evidence/**"
       - "supabase/functions/_shared/admin-auth.ts"
       - "supabase/functions/_shared/http.ts"
+      - "supabase/functions/_shared/webpay-client.ts"
       - "supabase/functions/_shared/supabase-auth.ts"
       - "supabase/functions/tests/payment-*.test.ts"
       - "supabase/functions/booking-cancel/**"
@@ -38,7 +39,7 @@ jobs:
         with:
           version: 2.120.0
       - run: npm ci
-      - run: deno test --node-modules-dir=auto --minimum-dependency-age=0 --allow-env --allow-net supabase/functions/tests/payment-webhook.test.ts supabase/functions/tests/payment-webhook-ordering.test.ts supabase/functions/tests/payment-checkout.test.ts supabase/functions/tests/payment-refund.test.ts supabase/functions/tests/payment-release.test.ts supabase/functions/tests/booking-cancel-policy.test.ts supabase/functions/tests/booking-cancel.test.ts supabase/functions/tests/admin-read-contracts.test.ts
+      - run: deno test --node-modules-dir=auto --minimum-dependency-age=0 --allow-env --allow-net supabase/functions/tests/payment-webhook.test.ts supabase/functions/tests/payment-webhook-ordering.test.ts supabase/functions/tests/payment-checkout.test.ts supabase/functions/tests/payment-checkout-abort.test.ts supabase/functions/tests/payment-refund.test.ts supabase/functions/tests/payment-release.test.ts supabase/functions/tests/booking-cancel-policy.test.ts supabase/functions/tests/booking-cancel.test.ts supabase/functions/tests/admin-read-contracts.test.ts
       - name: Start isolated Supabase database
         run: supabase db start
       - name: Enable pgTAP in isolated database

@@ -10,6 +10,7 @@ import * as WebBrowser from "expo-web-browser";
 import * as Linking from "expo-linking";
 import { useStartCheckout, useCommitCheckout } from "./payment-queries";
 import { checkoutReturn } from "./checkout-return";
+import type { PaymentStatus } from "@/api/types";
 
 const GENERIC_ERROR = "No pudimos iniciar el pago. Intenta de nuevo.";
 const INCOMPLETE_ERROR = "No completaste el pago. Puedes intentarlo de nuevo.";
@@ -35,7 +36,8 @@ export function useCheckoutFlow() {
         setError(INCOMPLETE_ERROR);
         return;
       }
-      await commit.mutateAsync({ paymentId: checkout.paymentId, token: decision.token });
+      const result = await commit.mutateAsync({ paymentId: checkout.paymentId, token: decision.token });
+      if (result.status !== ("paid" satisfies PaymentStatus)) setError(INCOMPLETE_ERROR);
     } catch (err) {
       setError(err instanceof Error ? err.message : GENERIC_ERROR);
     }

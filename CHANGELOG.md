@@ -5,6 +5,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Fixed
+- Checkout Webpay abandonado: el 422 de Transbank «invalid finished state:
+  aborted» al confirmar ya no responde 500; `payment-checkout` registra
+  `abort` (solo `pending` → `failed`, idempotente) y responde 200 `failed`, así
+  la reserva vuelve a `not_started` y admite un pago nuevo. La app muestra «No
+  completaste el pago» cuando el commit no termina en `paid` (también cubre el
+  rechazo de tarjeta).
+
 - `getBooking`, `getProvider`, `getProviderProfile` y `getCategoryBySlug`
   devuelven `null` (no `undefined`) cuando `maybeSingle()` no encuentra fila:
   TanStack Query v5 rechazaba `undefined` y la query quedaba en error.

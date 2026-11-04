@@ -49,6 +49,9 @@ async function request(path: string, init: RequestInit): Promise<PspResult> {
       signal: controller.signal,
     });
     const body = await response.json().catch(() => null);
+    if (response.status === 422 && /invalid finished state: aborted/i.test(String(body?.error_message ?? ""))) {
+      throw new Error("WEBPAY_TRANSACTION_ABORTED");
+    }
     if (!response.ok || !body || typeof body !== "object") throw new Error("WEBPAY_REQUEST_FAILED");
     return body as PspResult;
   } finally {

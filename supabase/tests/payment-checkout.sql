@@ -73,27 +73,27 @@ reset role;
 -- Aborted Webpay transaction (Transbank 422 "invalid finished state: aborted").
 insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, amount_clp)
 values
-  ('86000000-0000-4000-8000-000000000006', '84000000-0000-4000-8000-000000000004', '81000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000002', '2032-01-02T15:00:00Z', 42000),
-  ('87000000-0000-4000-8000-000000000007', '84000000-0000-4000-8000-000000000004', '81000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000002', '2032-01-03T15:00:00Z', 42000)
+  ('85500000-0000-4000-8000-000000000006', '84000000-0000-4000-8000-000000000004', '81000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000002', '2032-01-02T15:00:00Z', 42000),
+  ('85500000-0000-4000-8000-000000000007', '84000000-0000-4000-8000-000000000004', '81000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000002', '2032-01-03T15:00:00Z', 42000)
 on conflict (id) do nothing;
 select ok(has_function_privilege('authenticated', 'public.record_payment_checkout_result(uuid, uuid, text, jsonb, text)', 'execute') = false, 'authenticated cannot record or abort a checkout');
 select ok(has_function_privilege('anon', 'public.record_payment_checkout_result(uuid, uuid, text, jsonb, text)', 'execute') = false, 'anon cannot record or abort a checkout');
 set role service_role;
 create temp table abort_case on commit drop as
-select payment_id from public.create_payment_checkout('86000000-0000-4000-8000-000000000006', '81000000-0000-4000-8000-000000000001', 'obs55-abort-key-1');
+select payment_id from public.create_payment_checkout('85500000-0000-4000-8000-000000000006', '81000000-0000-4000-8000-000000000001', 'obs55-abort-key-1');
 select public.attach_payment_psp_order((select payment_id from abort_case), jsonb_build_object('orderId', 'VNT-abort', 'checkoutUrl', 'https://webpay.test/checkout', 'token', 'abort-token', 'url', 'https://webpay.test/checkout', 'buyOrder', (select psp_reference from public.payments where id = (select payment_id from abort_case)), 'sessionId', 'abort-session'));
 select throws_ok($$select public.record_payment_checkout_result((select payment_id from abort_case), '81000000-0000-4000-8000-000000000001', 'abort-token', jsonb_build_object('error_message', 'Invalid value for parameter: token'), 'abort')$$, 'P0001', 'PAYMENT_ABORT_EVIDENCE_INVALID', 'abort requires the Transbank aborted-state evidence');
 select is((select status::text from public.payments where id = (select payment_id from abort_case)), 'pending', 'another 422 does not fail the payment');
 select is((select public.record_payment_checkout_result((select payment_id from abort_case), '81000000-0000-4000-8000-000000000001', 'abort-token', jsonb_build_object('error_message', 'Transaction has an invalid finished state: aborted'), 'abort')), 'failed', 'an aborted pending payment becomes failed');
-select is((select payment_status::text from public.bookings where id = '86000000-0000-4000-8000-000000000006'), 'not_started', 'aborting frees the booking for a new checkout');
+select is((select payment_status::text from public.bookings where id = '85500000-0000-4000-8000-000000000006'), 'not_started', 'aborting frees the booking for a new checkout');
 select is((select public.record_payment_checkout_result((select payment_id from abort_case), '81000000-0000-4000-8000-000000000001', 'abort-token', jsonb_build_object('error_message', 'Transaction has an invalid finished state: aborted'), 'abort')), 'failed', 'repeating the abort is idempotent');
 select is((select count(*)::int from public.payment_events where payment_id = (select payment_id from abort_case)), 1, 'a repeated abort records one payment event');
 select is((select count(*)::int from public.payment_audit_events where payment_id = (select payment_id from abort_case) and to_status = 'failed'), 1, 'a repeated abort records one audit event');
-select isnt((select payment_id from public.create_payment_checkout('86000000-0000-4000-8000-000000000006', '81000000-0000-4000-8000-000000000001', 'obs55-abort-key-2')), (select payment_id from abort_case), 'a new key starts a fresh payment after the abort');
-select is((select count(*)::int from public.payments where booking_id = '86000000-0000-4000-8000-000000000006'), 2, 'the retry keeps the aborted payment as evidence');
+select isnt((select payment_id from public.create_payment_checkout('85500000-0000-4000-8000-000000000006', '81000000-0000-4000-8000-000000000001', 'obs55-abort-key-2')), (select payment_id from abort_case), 'a new key starts a fresh payment after the abort');
+select is((select count(*)::int from public.payments where booking_id = '85500000-0000-4000-8000-000000000006'), 2, 'the retry keeps the aborted payment as evidence');
 select is((select public.record_payment_checkout_result((select id from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), '81000000-0000-4000-8000-000000000001', 'obs55-token', jsonb_build_object('error_message', 'Transaction has an invalid finished state: aborted'), 'abort')), 'refunded', 'a refunded payment cannot be aborted');
 create temp table paid_case on commit drop as
-select payment_id from public.create_payment_checkout('87000000-0000-4000-8000-000000000007', '81000000-0000-4000-8000-000000000001', 'obs55-paid-key-1');
+select payment_id from public.create_payment_checkout('85500000-0000-4000-8000-000000000007', '81000000-0000-4000-8000-000000000001', 'obs55-paid-key-1');
 select public.attach_payment_psp_order((select payment_id from paid_case), jsonb_build_object('orderId', 'VNT-paid', 'checkoutUrl', 'https://webpay.test/checkout', 'token', 'paid-token', 'url', 'https://webpay.test/checkout', 'buyOrder', (select psp_reference from public.payments where id = (select payment_id from paid_case)), 'sessionId', 'paid-session'));
 select public.record_payment_checkout_result((select payment_id from paid_case), '81000000-0000-4000-8000-000000000001', 'paid-token', jsonb_build_object('buy_order', (select psp_reference from public.payments where id = (select payment_id from paid_case)), 'session_id', 'paid-session', 'amount', 42000, 'status', 'AUTHORIZED', 'response_code', 0));
 select is((select public.record_payment_checkout_result((select payment_id from paid_case), '81000000-0000-4000-8000-000000000001', 'paid-token', jsonb_build_object('error_message', 'Transaction has an invalid finished state: aborted'), 'abort')), 'paid', 'a paid payment cannot be aborted');

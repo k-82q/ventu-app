@@ -4,6 +4,14 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+- `profiles`: `authenticated` ya no tiene UPDATE de tabla completa; solo puede
+  escribir `full_name`, `phone`, `avatar_url`, `default_comuna_id` y `rut`
+  (grant por columna). `id`, `created_at`, `is_admin`, `is_provider` y
+  `suspended_*` quedan fuera; `handle_new_user` y `admin_user_suspend` (security
+  definer) no cambian. Una columna nueva en `profiles` no será escribible por
+  `authenticated` hasta agregarla al grant. Control de `rut` = tarea aparte.
+
 ### Fixed
 - Reembolsos Webpay que Transbank aplicaba pero quedaban `unknown`: la llamada
   de reembolso espera hasta 30 s (en sandbox tardó ~12 s y se cortaba a los

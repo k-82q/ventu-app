@@ -39,9 +39,14 @@ function headers(): HeadersInit {
   };
 }
 
-async function request(path: string, init: RequestInit): Promise<PspResult> {
+// Refunds observed in the Transbank sandbox took ~12 s; cutting them at 10 s
+// left refunds applied in Webpay but recorded as unknown (reserva A).
+const DEFAULT_TIMEOUT_MS = 10_000;
+const REFUND_TIMEOUT_MS = 30_000;
+
+async function request(path: string, init: RequestInit, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<PspResult> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10_000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(`${apiBase()}${path}`, {
       ...init,
@@ -91,6 +96,6 @@ export const webpayClient: PspClient = {
     return request(`/${encodeURIComponent(token)}/refunds`, {
       method: "POST",
       body: JSON.stringify({ amount: amountClp }),
-    });
+    }, REFUND_TIMEOUT_MS);
   },
 };

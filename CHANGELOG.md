@@ -13,6 +13,8 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   `authenticated` hasta agregarla al grant. Control de `rut` = tarea aparte.
 
 ### Fixed
+- Un pago `failed` ya no vuelve a `pending` por un INITIALIZED tardío de
+  Transbank en commit/status (reserva D); `failed → paid` sigue permitido.
 - Reembolsos Webpay que Transbank aplicaba pero quedaban `unknown`: la llamada
   de reembolso espera hasta 30 s (en sandbox tardó ~12 s y se cortaba a los
   10 s; commit/status siguen en 10 s), y `claim_payment_refund` toma

@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- `scripts/webpay-sandbox.mjs`: herramienta manual de prueba del circuito
+  Webpay contra **staging** (reservar, pagar con listener local de retorno,
+  commit/status/refund). Aborta si la URL no es de staging; credenciales
+  desde `.env.local`, nunca imprime tokens. `webpay-sandbox-return.mjs`
+  decide el commit y tiene su test con `node --test`.
+
 ### Security
 - `profiles`: `authenticated` ya no tiene UPDATE de tabla completa; solo puede
   escribir `full_name`, `phone`, `avatar_url`, `default_comuna_id` y `rut`

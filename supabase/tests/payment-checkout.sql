@@ -104,6 +104,22 @@ update public.payments set status = 'released' where id = (select payment_id fro
 select is((select public.record_payment_checkout_result((select payment_id from paid_case), '81000000-0000-4000-8000-000000000001', 'paid-token', jsonb_build_object('error_message', 'Transaction has an invalid finished state: aborted'), 'abort')), 'released', 'a released payment cannot be aborted');
 reset role;
 
+-- Late INITIALIZED from a status query (seen live on booking D) must not reopen a failed payment.
+insert into public.bookings (id, service_id, client_id, provider_id, scheduled_at, amount_clp)
+values ('85500000-0000-4000-8000-000000000008', '84000000-0000-4000-8000-000000000004', '81000000-0000-4000-8000-000000000001', '82000000-0000-4000-8000-000000000002', '2032-01-04T15:00:00Z', 42000)
+on conflict (id) do nothing;
+set role service_role;
+create temp table failed_case on commit drop as
+select payment_id from public.create_payment_checkout('85500000-0000-4000-8000-000000000008', '81000000-0000-4000-8000-000000000001', 'failed-lock-key-1');
+select public.attach_payment_psp_order((select payment_id from failed_case), jsonb_build_object('orderId', 'VNT-failed', 'checkoutUrl', 'https://webpay.test/checkout', 'token', 'failed-token', 'url', 'https://webpay.test/checkout', 'buyOrder', (select psp_reference from public.payments where id = (select payment_id from failed_case)), 'sessionId', 'failed-session'));
+select is((select public.record_payment_checkout_result((select payment_id from failed_case), '81000000-0000-4000-8000-000000000001', 'failed-token', jsonb_build_object('error_message', 'Transaction has an invalid finished state: aborted'), 'abort')), 'failed', 'pending -> failed by abort is unchanged');
+select is((select public.record_payment_checkout_result((select payment_id from failed_case), '81000000-0000-4000-8000-000000000001', 'failed-token', jsonb_build_object('buy_order', (select psp_reference from public.payments where id = (select payment_id from failed_case)), 'session_id', 'failed-session', 'amount', 42000, 'status', 'INITIALIZED'), 'status')), 'failed', 'a late INITIALIZED cannot reopen a failed payment');
+select is((select payment_status::text from public.bookings where id = '85500000-0000-4000-8000-000000000008'), 'not_started', 'a late INITIALIZED keeps the booking free for a new checkout');
+select is((select public.record_payment_checkout_result((select payment_id from failed_case), '81000000-0000-4000-8000-000000000001', 'failed-token', jsonb_build_object('buy_order', (select psp_reference from public.payments where id = (select payment_id from failed_case)), 'session_id', 'failed-session', 'amount', 42000, 'status', 'AUTHORIZED', 'response_code', 0), 'status')), 'paid', 'Transbank can still authorize a payment after a failed query');
+select is((select public.record_payment_checkout_result((select id from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), '81000000-0000-4000-8000-000000000001', 'obs55-token', jsonb_build_object('buy_order', (select psp_reference from public.payments where booking_id = '85000000-0000-4000-8000-000000000005'), 'session_id', 'obs55-session', 'amount', 42000, 'status', 'INITIALIZED'), 'status')), 'refunded', 'a late INITIALIZED cannot reopen a refunded payment');
+select is((select public.record_payment_checkout_result((select payment_id from paid_case), '81000000-0000-4000-8000-000000000001', 'paid-token', jsonb_build_object('buy_order', (select psp_reference from public.payments where id = (select payment_id from paid_case)), 'session_id', 'paid-session', 'amount', 42000, 'status', 'INITIALIZED'), 'status')), 'released', 'a late INITIALIZED cannot reopen a released payment');
+reset role;
+
 commit;
 
 select * from finish();

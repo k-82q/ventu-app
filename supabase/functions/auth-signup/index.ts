@@ -15,9 +15,10 @@ export type SignupInput = {
   acceptances: Acceptance[];
 };
 export type SignedUp = { userId: string | null; session: unknown };
+export type PublishedDocument = Acceptance & { publicationOrder: number };
 
 type Dependencies = {
-  fetchPublishedDocuments?: () => Promise<Acceptance[]>;
+  fetchPublishedDocuments?: () => Promise<PublishedDocument[]>;
   signUp?: (input: { email: string; password: string; fullName: string }) => Promise<SignedUp>;
   recordAcceptance?: (userId: string, acceptance: Acceptance) => Promise<void>;
 };
@@ -75,20 +76,27 @@ function adminClient() {
   );
 }
 
-async function fetchPublishedDocuments(): Promise<Acceptance[]> {
+async function fetchPublishedDocuments(): Promise<PublishedDocument[]> {
   const { data, error } = await adminClient()
     .from("legal_documents")
-    .select("slug, version")
+    .select("slug, version, publication_order")
     .eq("status", "published");
   if (error) throw error;
-  return (data ?? []).map((row) => ({ slug: row.slug as string, version: row.version as string }));
+  return (data ?? []).map((row) => ({
+    slug: row.slug as string, version: row.version as string, publicationOrder: row.publication_order as number,
+  }));
 }
 
-/** El cliente debe aceptar exactamente los documentos publicados vigentes — ni de más ni de menos. */
-function acceptancesMatchPublished(accepted: Acceptance[], published: Acceptance[]): boolean {
-  if (accepted.length !== published.length) return false;
+/** El cliente debe aceptar exactamente los documentos publicados vigentes — ni de más ni de menos.
+ *  Vigente = la versión publicada con mayor publication_order de cada slug. */
+function acceptancesMatchPublished(accepted: Acceptance[], published: PublishedDocument[]): boolean {
+  const current = new Map<string, PublishedDocument>();
+  for (const doc of published) {
+    if (doc.publicationOrder > (current.get(doc.slug)?.publicationOrder ?? -Infinity)) current.set(doc.slug, doc);
+  }
+  if (accepted.length !== current.size) return false;
   const bySlug = new Map(accepted.map((a) => [a.slug, a.version]));
-  return published.every((doc) => bySlug.get(doc.slug) === doc.version);
+  return [...current.values()].every((doc) => bySlug.get(doc.slug) === doc.version);
 }
 
 async function signUp(input: { email: string; password: string; fullName: string }): Promise<SignedUp> {
@@ -135,7 +143,7 @@ export function createAuthSignupHandler(dependencies: Dependencies = {}) {
       return errorResponse(400, "INVALID_INPUT", "Revisa los datos ingresados.");
     }
 
-    let published: Acceptance[];
+    let published: PublishedDocument[];
     try {
       published = await fetchPublished();
     } catch {

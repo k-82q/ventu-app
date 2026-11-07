@@ -13,6 +13,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   `authenticated` hasta agregarla al grant. Control de `rut` = tarea aparte.
 
 ### Fixed
+- `auth-signup`: el consentimiento se valida contra la versión vigente de cada
+  slug (mayor `publication_order`), no contra todas las publicadas. Con una
+  segunda versión publicada de un documento, todo registro nuevo respondía 409
+  `LEGAL_VERSION_STALE`. Aceptar una versión anterior sigue dando 409.
 - Un pago `failed` ya no vuelve a `pending` por un INITIALIZED tardío de
   Transbank en commit/status (reserva D); `failed → paid` sigue permitido.
 - Reembolsos Webpay que Transbank aplicaba pero quedaban `unknown`: la llamada

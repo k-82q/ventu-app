@@ -24,6 +24,19 @@ const terms = { slug: "terms", version: "1.0", title: "Términos y Condiciones",
 response = { data: [terms], error: null };
 assert.deepEqual(await getPublishedLegalDocuments(), [terms]);
 
+/* ── Dos versiones publicadas de un slug: solo la vigente (mayor publication_order). ── */
+const privacy = { slug: "privacy", version: "1.0", title: "Privacidad", content: "Texto" };
+const terms2 = { ...terms, version: "2.0", content: "Texto nuevo" };
+response = {
+  data: [
+    { ...privacy, publication_order: 2 },
+    { ...terms, publication_order: 1 },
+    { ...terms2, publication_order: 3 },
+  ],
+  error: null,
+};
+assert.deepEqual(await getPublishedLegalDocuments(), [privacy, terms2]);
+
 /* ── Vacío: nada publicado todavía. ── */
 response = { data: null, error: null };
 assert.deepEqual(await getPublishedLegalDocuments(), []);

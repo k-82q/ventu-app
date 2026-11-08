@@ -1,12 +1,12 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { createAuthSignupHandler, type Acceptance, type SignedUp } from "../auth-signup/index.ts";
+import { createAuthSignupHandler, type Acceptance, type PublishedDocument, type SignedUp } from "../auth-signup/index.ts";
 
 const EMAIL = "camila@example.test";
 const PASSWORD = "DemoPass#2026x";
 const FULL_NAME = "Camila Vergara";
-const PUBLISHED: Acceptance[] = [
-  { slug: "terms", version: "1.0" },
-  { slug: "privacy", version: "1.0" },
+const PUBLISHED: PublishedDocument[] = [
+  { slug: "terms", version: "1.0", publicationOrder: 1 },
+  { slug: "privacy", version: "1.0", publicationOrder: 2 },
 ];
 
 function request(body: unknown) {
@@ -21,7 +21,7 @@ function validBody(overrides: Record<string, unknown> = {}) {
 }
 
 function deps(overrides: {
-  fetchPublishedDocuments?: () => Promise<Acceptance[]>;
+  fetchPublishedDocuments?: () => Promise<PublishedDocument[]>;
   signUp?: () => Promise<SignedUp>;
   recordAcceptance?: (userId: string, acceptance: Acceptance) => Promise<void>;
 } = {}) {
@@ -52,7 +52,7 @@ Deno.test("creates the account and records one acceptance per published document
 
 Deno.test("rejects when the accepted versions are stale (one changed)", async () => {
   const handler = createAuthSignupHandler(deps({
-    fetchPublishedDocuments: () => Promise.resolve([{ slug: "terms", version: "2.0" }, { slug: "privacy", version: "1.0" }]),
+    fetchPublishedDocuments: () => Promise.resolve([{ slug: "terms", version: "2.0", publicationOrder: 3 }, { slug: "privacy", version: "1.0", publicationOrder: 2 }]),
   }));
   const response = await handler(request(validBody()));
   const body = await response.json();
@@ -60,9 +60,28 @@ Deno.test("rejects when the accepted versions are stale (one changed)", async ()
   assertEquals(body.error.code, "LEGAL_VERSION_STALE");
 });
 
+const TWO_TERMS_VERSIONS = () => Promise.resolve([
+  { slug: "terms", version: "1.0", publicationOrder: 1 },
+  { slug: "privacy", version: "1.0", publicationOrder: 2 },
+  { slug: "terms", version: "2.0", publicationOrder: 3 },
+]);
+
+Deno.test("accepts the current version when a slug has two published versions", async () => {
+  const handler = createAuthSignupHandler(deps({ fetchPublishedDocuments: TWO_TERMS_VERSIONS }));
+  const acceptances = [{ slug: "terms", version: "2.0" }, { slug: "privacy", version: "1.0" }];
+  const response = await handler(request(validBody({ acceptances })));
+  assertEquals(response.status, 200);
+});
+
+Deno.test("rejects the superseded version when a slug has two published versions", async () => {
+  const handler = createAuthSignupHandler(deps({ fetchPublishedDocuments: TWO_TERMS_VERSIONS }));
+  const response = await handler(request(validBody()));
+  assertEquals(response.status, 409);
+});
+
 Deno.test("rejects when a published document is missing from the acceptances (incomplete consent)", async () => {
   const handler = createAuthSignupHandler(deps({
-    fetchPublishedDocuments: () => Promise.resolve([...PUBLISHED, { slug: "escrow", version: "1.0" }]),
+    fetchPublishedDocuments: () => Promise.resolve([...PUBLISHED, { slug: "escrow", version: "1.0", publicationOrder: 3 }]),
   }));
   const response = await handler(request(validBody()));
   assertEquals(response.status, 409);

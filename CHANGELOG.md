@@ -20,6 +20,15 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   `authenticated` hasta agregarla al grant. Control de `rut` = tarea aparte.
 
 ### Fixed
+- `auth-signup`: el consentimiento se valida contra la versión vigente de cada
+  slug (mayor `publication_order`), no contra todas las publicadas. Con una
+  segunda versión publicada de un documento, todo registro nuevo respondía 409
+  `LEGAL_VERSION_STALE`. Aceptar una versión anterior sigue dando 409.
+- Registro y Cuenta › Documentos: `getPublishedLegalDocuments` devuelve una
+  sola versión por slug (la de mayor `publication_order`), ordenada por slug.
+  Antes listaba todas las publicadas y el registro enviaba ambas versiones, lo
+  que también terminaba en 409.
+
 - Un pago `failed` ya no vuelve a `pending` por un INITIALIZED tardío de
   Transbank en commit/status (reserva D); `failed → paid` sigue permitido.
 - Reembolsos Webpay que Transbank aplicaba pero quedaban `unknown`: la llamada
@@ -474,6 +483,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - `src/lib/device-preferences.ts`: único acceso a SecureStore para preferencias locales.
 
 ### Changed
+- `auth-signup.test.ts` corre en `payment-financial-tests.yml`: es el workflow
+  Deno más general (ya incluye `booking-cancel` y `admin-read-contracts`, que
+  no son de pagos), con Deno fijado en 2.9.6 y ejecución en push a `master`.
+  Los otros dos están acotados a soporte y moderación, y `mobile-validation`
+  no tiene Deno. `m2-legal-documents.test.mjs` se suma a `mobile-validation.yml`.
 - `(tabs)/index`, `booking/[providerId]` y `reserva/[id]` bajan del techo de 250 líneas:
   sus bloques pasan a componentes en `src/components/`, las etiquetas de estado a
   `features/booking/constants.ts` y la validación del móvil a `features/booking/phone.ts`.

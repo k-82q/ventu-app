@@ -1,0 +1,28 @@
+name: Legal documents tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/migrations/*legal_documents*.sql"
+      - "supabase/tests/legal-documents-*.sql"
+      - ".github/workflows/legal-documents-tests.yml"
+  push:
+    branches: [master]
+
+jobs:
+  legal-documents-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.120.0
+      - name: Start isolated Supabase database
+        run: supabase db start
+      - name: Reset isolated Supabase database before tests
+        run: supabase db reset --no-seed
+      - name: Run legal documents drafts visibility pgTAP suite
+        run: supabase test db supabase/tests/legal-documents-drafts.sql
+      - name: Stop isolated Supabase database
+        if: always()
+        run: supabase stop --no-backup

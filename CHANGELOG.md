@@ -5,6 +5,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Security
+- `legal_documents`: los borradores ya no son legibles sin sesión ni por un
+  usuario autenticado no admin. Se borran `legal_documents_select_anon` y
+  `legal_documents_select_auth` (`using (true)`, permisivas) que anulaban el
+  filtro de `legal_documents_select_published`; esa política sigue entregando
+  los publicados a anon (registro, términos públicos de la web) y todo al admin.
+  Test pgTAP `legal-documents-drafts.sql` en el workflow nuevo
+  `legal-documents-tests.yml`.
 - `profiles`: `authenticated` ya no tiene UPDATE de tabla completa; solo puede
   escribir `full_name`, `phone`, `avatar_url`, `default_comuna_id` y `rut`
   (grant por columna). `id`, `created_at`, `is_admin`, `is_provider` y

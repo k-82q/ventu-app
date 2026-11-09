@@ -5,6 +5,12 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-88 · Config de EAS lista para builds de tienda: `eas.json` con perfiles
+  `development`/`preview` (internos) y `production` (store, `autoIncrement`);
+  `app.json` gana `owner: "ventu"`, `ios.bundleIdentifier` y `android.package`
+  (`com.ventu.app`, provisional). Decisiones, pasos con cuenta pendientes
+  (`eas init`, builds, credenciales de tienda) y checklist de hardening en
+  `docs/mobile/obs-88-builds-hardening.md`.
 - `scripts/webpay-sandbox.mjs`: herramienta manual de prueba del circuito
   Webpay contra **staging** (reservar, pagar con listener local de retorno,
   commit/status/refund). Aborta si la URL no es de staging; credenciales

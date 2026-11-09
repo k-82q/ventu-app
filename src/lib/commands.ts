@@ -44,6 +44,7 @@ export type Commands = {
     acceptances: { slug: string; version: string }[];
   };
   "booking-permissions": { bookingIds: string[] };
+  "booking-cancel": { bookingId: string; reason: string };
   "support-case-command":
     | { action: "request_staging"; bookingId: string; mime: string; size: number }
     | { action: "create"; bookingId: string; category: string; description: string; stagingIds: string[] }

@@ -21,6 +21,7 @@ import { ProviderSummaryCard } from "@/components/ProviderSummaryCard";
 import { StatusListCard } from "@/components/StatusListCard";
 import { CustodyAmountCard } from "@/components/CustodyAmountCard";
 import { SupportCaseButton } from "@/components/SupportCaseButton";
+import { CancelBookingSheet } from "@/components/CancelBookingSheet";
 import { StickyFooter } from "@/components/StickyFooter";
 import { SignConformitySheet } from "@/components/SignConformitySheet";
 import { PayActionFooter } from "@/components/PayActionFooter";
@@ -275,6 +276,7 @@ function BookingDetailBody({
           Necesitas conexión para confirmar la conformidad. No se completó la reserva.
         </VAlert>
       ) : null}
+      <CancelBookingSheet bookingId={b.id} status={b.status} />
       {b.confirmationStatus !== "confirmed" || (b.status === "completion_requested" && b.confirmationStatus === "confirmed") ? <SupportCaseButton bookingId={b.id} /> : null}
     </>
   );

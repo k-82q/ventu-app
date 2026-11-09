@@ -5,6 +5,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-89 · Plan y decisiones del E2E móvil crítico (resuelve PO-06: **Maestro**;
+  PSP determinista por **modo mock con env var**). Diseño del mock de pago,
+  escenarios (auth/reserva/pago/OTP/soporte), cobertura de deep links/push,
+  gate de CI y dependencias en `docs/mobile/obs-89-e2e-plan.md`. La suite se
+  implementa tras los builds de OBS-88.
 - OBS-88 · Config de EAS lista para builds de tienda: `eas.json` con perfiles
   `development`/`preview` (internos) y `production` (store, `autoIncrement`);
   `app.json` gana `owner: "ventu"`, `ios.bundleIdentifier` y `android.package`

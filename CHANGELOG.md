@@ -5,6 +5,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- OBS-89 · Plan y decisiones del E2E móvil crítico (resuelve PO-06: **Maestro**;
+  PSP determinista por **modo mock con env var**). Diseño del mock de pago,
+  escenarios (auth/reserva/pago/OTP/soporte), cobertura de deep links/push,
+  gate de CI y dependencias en `docs/mobile/obs-89-e2e-plan.md`. La suite se
+  implementa tras los builds de OBS-88.
 - `scripts/webpay-sandbox.mjs`: herramienta manual de prueba del circuito
   Webpay contra **staging** (reservar, pagar con listener local de retorno,
   commit/status/refund). Aborta si la URL no es de staging; credenciales

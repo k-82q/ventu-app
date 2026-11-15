@@ -5,7 +5,19 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
-- OBS-89 · Plan y decisiones del E2E móvil crítico (resuelve PO-06: **Maestro**;
+- Reseñas móviles · El cliente puede dejar una reseña (1–5 estrellas + comentario
+  opcional) desde el detalle de una contratación completada (`ReviewSheet`). INSERT
+  directo vía RLS `reviews_insert_client`; la validación real (completada, confirmada
+  y única por reserva) la hace el trigger `validate_confirmed_review` (OBS-86). Si ya
+  existe reseña, se muestra en vez del botón. Offline-gated y sin reintento, como las
+  demás acciones. `src/api/reviews.ts`, `useBookingReview`/`useCreateReview`, lógica y
+  copy en `src/features/booking/review.ts`, tests en `scripts/reviews.test.mjs`.
+
+### Changed
+- `reserva/[id]` se descompuso en `BookingDetailBody` y `ProviderOtpForm` (componentes
+  propios) para bajar la pantalla del techo de 250 líneas al sumar la reseña.
+
+
   PSP determinista por **modo mock con env var**). Diseño del mock de pago,
   escenarios (auth/reserva/pago/OTP/soporte), cobertura de deep links/push,
   gate de CI y dependencias en `docs/mobile/obs-89-e2e-plan.md`. La suite se

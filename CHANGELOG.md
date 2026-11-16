@@ -16,6 +16,9 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ### Changed
 - `reserva/[id]` se descompuso en `BookingDetailBody` y `ProviderOtpForm` (componentes
   propios) para bajar la pantalla del techo de 250 líneas al sumar la reseña.
+- Reseña ya enviada (`ReviewDone`): pasa de alerta a `Card` con `StatusBadge`
+  «Enviada», estrellas en `primary`/`mutedForeground` y «Sin comentario.» cuando
+  el cliente no escribió nada.
 
 
   PSP determinista por **modo mock con env var**). Diseño del mock de pago,

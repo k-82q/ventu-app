@@ -6,7 +6,7 @@
 
 import React from "react";
 import { Pressable, View } from "react-native";
-import { Alert as VAlert, BottomSheet, Button, Field, Input, Text } from "@/theme/components.native";
+import { Alert as VAlert, BottomSheet, Button, Card, Field, Input, StatusBadge, Text } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
 import { space } from "@/theme/tokens";
 import { useBookingReview, useCreateReview } from "@/features/booking/queries";
@@ -86,11 +86,21 @@ export function ReviewSheet({ bookingId, providerId, status }: { bookingId: stri
 }
 
 function ReviewDone({ rating, comment }: { rating: number; comment: string }) {
+  const c = useTheme();
   return (
-    <View style={{ gap: space[2] }}>
-      <VAlert tone="success" title="Ya dejaste tu reseña" />
-      <Text variant="body">{"★".repeat(rating)}{"☆".repeat(5 - rating)}</Text>
-      {comment ? <Text variant="bodySm" tone="muted">{comment}</Text> : null}
-    </View>
+    <Card style={{ gap: space[2], padding: space[3] }}>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Text variant="bodySm" style={{ fontFamily: "Inter-Bold" }}>Tu reseña</Text>
+        <StatusBadge tone="success">Enviada</StatusBadge>
+      </View>
+      <View style={{ flexDirection: "row", gap: space[1] }}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Text key={n} style={{ fontSize: 20, color: n <= rating ? c.primary : c.mutedForeground }}>
+            {n <= rating ? "★" : "☆"}
+          </Text>
+        ))}
+      </View>
+      {comment ? <Text variant="body">{comment}</Text> : <Text variant="bodySm" tone="muted">Sin comentario.</Text>}
+    </Card>
   );
 }

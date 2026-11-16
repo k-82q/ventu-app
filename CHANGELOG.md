@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- Login y registro (`AuthFormLayout`) pasan a un layout móvil «héroe + hoja»: banda
+  superior en `primarySubtle` con el sello `ShieldCheck`, la marca «Ventu» y la línea
+  «Tu pago queda en custodia hasta que el trabajo esté conforme.»; debajo, una hoja
+  con esquinas `radius.expressive` que lleva título, formulario y enlace secundario.
+  Todo dentro del scroll: en viewports bajos nada queda tapado.
+
 ### Added
 - OBS-89 · Plan y decisiones del E2E móvil crítico (resuelve PO-06: **Maestro**;
   PSP determinista por **modo mock con env var**). Diseño del mock de pago,

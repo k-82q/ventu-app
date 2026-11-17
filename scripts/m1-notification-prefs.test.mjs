@@ -8,6 +8,7 @@ const stubs = {
   "@/api/client": "export const setNotificationPref = (i) => globalThis.__setPref(i);",
   "@/api/profiles": "export const getUserRoles = () => [];",
   "@/providers/AuthProvider": "export const useAuth = () => ({});",
+  "@/lib/auth": "export const changePassword = () => {}; export const requestPasswordChangeCode = () => {};",
   "@tanstack/react-query":
     "export const useQuery = (o) => o; export const useMutation = (o) => o;" +
     "export const useQueryClient = () => globalThis.__qc;",

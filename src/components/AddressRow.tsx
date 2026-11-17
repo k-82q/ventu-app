@@ -7,7 +7,7 @@ import { Pressable, View } from "react-native";
 import { MapPin, Trash2 } from "lucide-react-native";
 import { Card, StatusBadge, Text } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
-import { radius, space } from "@/theme/tokens";
+import { layout, radius, space } from "@/theme/tokens";
 import type { Address } from "@/api/types";
 
 export function AddressRow({
@@ -56,7 +56,7 @@ export function AddressRow({
         disabled={busy}
         accessibilityRole="button"
         accessibilityLabel={`Eliminar ${address.label ?? "dirección"}`}
-        hitSlop={6}
+        style={{ padding: (layout.touchMin - 18) / 2, margin: -(layout.touchMin - 18) / 2 }}
       >
         <Trash2 size={18} color={c.destructive} strokeWidth={2} />
       </Pressable>

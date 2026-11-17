@@ -127,7 +127,7 @@ function ServiceRow({
             {service.categoryName}{service.warrantyMonths > 0 ? ` · Garantía ${service.warrantyMonths} meses` : ""}
           </Text>
         </View>
-        <Pressable onPress={onDelete} accessibilityRole="button" accessibilityLabel={`Eliminar ${service.title}`} hitSlop={6}>
+        <Pressable onPress={onDelete} accessibilityRole="button" accessibilityLabel={`Eliminar ${service.title}`} style={{ padding: (layout.touchMin - 18) / 2, margin: -(layout.touchMin - 18) / 2 }}>
           <Trash2 size={18} color={c.destructive} strokeWidth={2} />
         </Pressable>
       </View>

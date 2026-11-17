@@ -38,6 +38,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   `authenticated` hasta agregarla al grant. Control de `rut` = tarea aparte.
 
 ### Fixed
+- Áreas táctiles al mínimo de `layout.touchMin` (44 px) sin cambiar cómo se
+  ven: botones de eliminar en direcciones, servicios y disponibilidad
+  (medían 18×18; `hitSlop` no agranda la caja en web) y «Cambiar comuna» en
+  la portada (30 px de alto).
 - `auth-signup`: el consentimiento se valida contra la versión vigente de cada
   slug (mayor `publication_order`), no contra todas las publicadas. Con una
   segunda versión publicada de un documento, todo registro nuevo respondía 409

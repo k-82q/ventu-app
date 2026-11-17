@@ -60,7 +60,7 @@ export function ExploreHeader({
             onPress={() => setSheet(true)}
             accessibilityRole="button"
             accessibilityLabel={`Cambiar comuna, actual ${comuna ?? "sin definir"}`}
-            style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 30 }}
+            style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: layout.touchMin, marginVertical: (30 - layout.touchMin) / 2 }}
           >
             <MapPin size={20} color={c.primary} strokeWidth={2.5} />
             <Text variant="headline" style={{ fontSize: 24 }}>{comuna ?? "Elige tu comuna"}</Text>

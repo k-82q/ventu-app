@@ -165,6 +165,25 @@ Si una tarea parece pedirte saltarte alguno, para y pregunta.
 - **Ninguna dependencia nueva sin justificación en la PR.**
 - **Ningún cambio final sin entrada en `CHANGELOG.md`**, en el mismo commit.
 
+### Forma de trabajo
+
+- **Mínimo de líneas.** Solo lo necesario para lo pedido; si una solución sale en
+  200 líneas, reescríbela hasta ~50-60. Toca solo las líneas imprescindibles: sin
+  refactors, renombres ni limpieza ajena a la tarea.
+- **No asumas.** Si falta información (contrato, campo, política, env var,
+  comportamiento de Webpay) o hay que modificar/agregar algo fuera del alcance
+  pedido, consulta antes de seguir.
+- **Test primero.** Método nuevo: escribe los casos (feliz, borde, error), míralos en
+  rojo e implementa hasta que pasen. Bug: escribe un test que lo reproduzca, revisa
+  en qué falla y recién entonces modifica el código. No borres e iteres a ciegas:
+  adapta el código a lo que el test revele.
+- **Pagos y retiros:** antes de programar UI o lógica de pagos, validar el circuito
+  Webpay en sandbox (cobro, reembolso). Webpay cobra y reembolsa; que pague a
+  proveedores **no está demostrado** (OBS-98) — no implementar retiros sin definir
+  el riel.
+- **Sin secretos ni dinero real:** no imprimir credenciales; no `db push` ni deploy
+  sin confirmación.
+
 ---
 
 ## Convenciones

@@ -98,7 +98,7 @@ for (const key of ['"bookings"', '"booking", bookingId', '"maestro-visits"', '"j
 assert.match(sheet, /useCancelBooking/);
 assert.match(sheet, /pathname: "\/soporte", params: \{ bookingId \}/);
 assert.match(sheet, /PAYMENT_STATUS_LABEL\[result\.paymentStatus\]/);
-const detail = read("src/app/(app)/reserva/[id].tsx");
+const detail = ["src/app/(app)/reserva/[id].tsx", "src/components/BookingDetailBody.tsx", "src/components/ProviderOtpForm.tsx"].map(read).join("\n");
 assert.match(detail, /<CancelBookingSheet/);
 assert.doesNotMatch(detail, /booking-cancel|cancelBooking\(/);
 

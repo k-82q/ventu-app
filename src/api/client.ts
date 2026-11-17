@@ -59,6 +59,10 @@ export { getNextSlotState, getSlots } from "./availability-api";
 export { getBookingPermissions } from "./booking-permissions";
 export type { BookingPermission } from "./types";
 
+// ── Reseñas (Supabase, insert directo vía RLS) ──────────────────
+export { getBookingReview, createReview } from "./reviews";
+export type { BookingReview, CreateReviewInput } from "./reviews";
+
 // ── Checkout de pago (Edge Functions) ────────────────────────────
 export { startCheckout, commitCheckout } from "./payment";
 export type { StartCheckoutResult, CommitCheckoutResult, PspOrder } from "./payment";

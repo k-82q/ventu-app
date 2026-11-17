@@ -93,7 +93,7 @@ export async function getEarnings(): Promise<Earnings> {
       ? `$${previousMonthTotalClp.toLocaleString("es-CL")} el mes anterior`
       : "Sin datos del mes anterior",
     heldClp,
-    heldNote: heldCount > 0 ? `${heldCount} visita(s) por liberar` : "Sin retenciones activas",
+    heldNote: heldCount > 0 ? heldCount === 1 ? "1 visita por liberar" : `${heldCount} visitas por liberar` : "Sin retenciones activas",
     payoutNote: "Las transferencias se coordinan manualmente mientras no exista retiro automático.",
     movements,
   };

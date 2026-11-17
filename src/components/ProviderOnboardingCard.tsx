@@ -16,7 +16,7 @@ import type { ProviderOnboarding } from "@/api/client";
 const ONBOARDING_LABEL: Record<ProviderOnboarding["status"], string> = {
   started: "Verificación iniciada",
   docs_pending: "Documentos pendientes",
-  complete: "Onboarding completado",
+  complete: "Habilitación completa",
 };
 
 export function ProviderOnboardingCard({ onboarding }: { onboarding: ProviderOnboarding }) {

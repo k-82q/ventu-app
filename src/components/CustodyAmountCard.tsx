@@ -28,10 +28,10 @@ export function CustodyAmountCard({
         : paymentStatus === "authorized_or_held" || paymentStatus === "paid" ? "Pago retenido"
           : "Estado del pago";
   const note = released
-    ? `El backend confirmó la liberación a ${providerFirstName}.`
+    ? `El pago a ${providerFirstName} ya fue liberado.`
     : paymentStatus === "not_started"
       ? "No hay fondos retenidos mientras el pago no esté confirmado."
-      : "El estado financiero se actualizará cuando el backend confirme la operación.";
+      : "El estado del pago se actualizará cuando quede confirmado.";
   return (
     <Card style={{ gap: space[2], padding: space[3] }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: space[3] }}>

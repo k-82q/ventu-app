@@ -4,7 +4,39 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- Login y registro (`AuthFormLayout`) pasan a un layout móvil «héroe + hoja»: banda
+  superior en `primarySubtle` con el sello `ShieldCheck`, la marca «Ventu» y la línea
+  «Tu pago queda en custodia hasta que el trabajo esté conforme.»; debajo, una hoja
+  con esquinas `radius.expressive` que lleva título, formulario y enlace secundario.
+  Todo dentro del scroll: en viewports bajos nada queda tapado.
+
 ### Added
+- Reseñas móviles · El cliente puede dejar una reseña (1–5 estrellas + comentario
+  opcional) desde el detalle de una contratación completada (`ReviewSheet`). INSERT
+  directo vía RLS `reviews_insert_client`; la validación real (completada, confirmada
+  y única por reserva) la hace el trigger `validate_confirmed_review` (OBS-86). Si ya
+  existe reseña, se muestra en vez del botón. Offline-gated y sin reintento, como las
+  demás acciones. `src/api/reviews.ts`, `useBookingReview`/`useCreateReview`, lógica y
+  copy en `src/features/booking/review.ts`, tests en `scripts/reviews.test.mjs`.
+
+### Changed
+- `reserva/[id]` se descompuso en `BookingDetailBody` y `ProviderOtpForm` (componentes
+  propios) para bajar la pantalla del techo de 250 líneas al sumar la reseña.
+- Reseña ya enviada (`ReviewDone`): pasa de alerta a `Card` con `StatusBadge`
+  «Enviada», estrellas en `primary`/`mutedForeground` y «Sin comentario.» cuando
+  el cliente no escribió nada.
+
+### Fixed
+- Cerrar sesión (cliente y maestro) ya no queda pegado en «Cerrando sesión…» si
+  `signOut` falla: el botón se re-habilita y se muestra «No pudimos cerrar tu sesión /
+  Revisa tu conexión e intenta de nuevo.». Lógica en `src/features/auth/sign-out.ts`
+  (`runSignOut`), tests en `scripts/maestro-sign-out.test.mjs`.
+
+### Added
+- Perfil del maestro: botón «Cerrar sesión» (antes solo existía en el perfil del
+  cliente). La caché de TanStack Query la vacía `useResetCacheOnSignOut`, igual que
+  en el cliente.
 - OBS-89 · Plan y decisiones del E2E móvil crítico (resuelve PO-06: **Maestro**;
   PSP determinista por **modo mock con env var**). Diseño del mock de pago,
   escenarios (auth/reserva/pago/OTP/soporte), cobertura de deep links/push,
@@ -42,6 +74,16 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   `disabled`, `accessibilityState`) con la línea «Por ahora las
   transferencias se coordinan manualmente.», en vez de parecer activo y
   responder con un toast. Los retiros siguen sin riel definido (OBS-98).
+- Copy sin jerga técnica en la app: se quitan «backend» y «Onboarding» de
+  textos visibles (agenda, perfil del maestro, firma de conformidad,
+  detalle de reserva, tarjeta de pago retenido, habilitación para cobrar) y
+  «visita(s) por liberar» pasa a singular/plural real en Ingresos
+  (`scripts/earnings-held-note.test.mjs`).
+
+- Áreas táctiles al mínimo de `layout.touchMin` (44 px) sin cambiar cómo se
+  ven: botones de eliminar en direcciones, servicios y disponibilidad
+  (medían 18×18; `hitSlop` no agranda la caja en web) y «Cambiar comuna» en
+  la portada (30 px de alto).
 - `auth-signup`: el consentimiento se valida contra la versión vigente de cada
   slug (mayor `publication_order`), no contra todas las publicadas. Con una
   segunda versión publicada de un documento, todo registro nuevo respondía 409

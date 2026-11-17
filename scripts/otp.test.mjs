@@ -45,7 +45,9 @@ assert.match(notificationsSource, /feed\.isError/);
 assert.match(notificationsSource, /markRead\.mutate\(n\.id\)/);
 assert.match(readFileSync(new URL("../src/api/notifications-api.ts", import.meta.url), "utf8"), /deeplink/);
 assert.match(readFileSync(new URL("../src/api/notifications-api.ts", import.meta.url), "utf8"), /read_at/);
-const detailSource = readFileSync(new URL("../src/app/(app)/reserva/[id].tsx", import.meta.url), "utf8");
+// El detalle se reparte entre la pantalla y sus componentes (BookingDetailBody, ProviderOtpForm).
+const detailSource = ["../src/app/(app)/reserva/[id].tsx", "../src/components/BookingDetailBody.tsx", "../src/components/ProviderOtpForm.tsx"]
+  .map((path) => readFileSync(new URL(path, import.meta.url), "utf8")).join("\n");
 const bookingQueriesSource = readFileSync(new URL("../src/features/booking/queries.ts", import.meta.url), "utf8");
 const supportApiSource = readFileSync(new URL("../src/api/support.ts", import.meta.url), "utf8");
 const supportSheetSource = readFileSync(new URL("../src/components/SupportCaseSheet.tsx", import.meta.url), "utf8");

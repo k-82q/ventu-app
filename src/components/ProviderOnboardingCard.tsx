@@ -2,15 +2,14 @@
  * Habilitación del maestro para cobrar (OBS-85). Muestra el estado real
  * (`provider_profiles.onboarding_status`/`payout_ready`) y si ya dejó
  * datos bancarios. El retiro real a la cuenta sigue sin flujo seguro de
- * PSP (fuera de esta historia) — el botón lo dice en vez de ocultarse.
+ * PSP (OBS-98, sin riel definido) — el botón se ve deshabilitado.
  */
 
 import React from "react";
 import { Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
-import { Card, StatusBadge, Text } from "@/theme/components.native";
+import { Button, Card, StatusBadge, Text } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
-import { useToast } from "@/theme/toast";
 import { radius, space, layout } from "@/theme/tokens";
 import type { ProviderOnboarding } from "@/api/client";
 
@@ -23,7 +22,6 @@ const ONBOARDING_LABEL: Record<ProviderOnboarding["status"], string> = {
 export function ProviderOnboardingCard({ onboarding }: { onboarding: ProviderOnboarding }) {
   const c = useTheme();
   const router = useRouter();
-  const toast = useToast();
   const payoutEnabled = onboarding.status === "complete" && onboarding.payoutReady;
 
   return (
@@ -59,22 +57,8 @@ export function ProviderOnboardingCard({ onboarding }: { onboarding: ProviderOnb
         </Pressable>
       )}
 
-      <Pressable
-        onPress={() => toast("Retirar fondos estará disponible pronto")}
-        accessibilityRole="button"
-        style={({ pressed }) => ({
-          minHeight: layout.touchMin,
-          borderRadius: radius.control,
-          borderWidth: 1,
-          borderStyle: "dashed",
-          borderColor: c.input,
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: pressed ? c.muted : "transparent",
-        })}
-      >
-        <Text variant="bodySm" tone="muted">Retirar fondos</Text>
-      </Pressable>
+      <Button variant="outline" disabled>Retirar fondos</Button>
+      <Text variant="caption" tone="muted">Por ahora las transferencias se coordinan manualmente.</Text>
     </Card>
   );
 }

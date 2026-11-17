@@ -70,6 +70,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   `authenticated` hasta agregarla al grant. Control de `rut` = tarea aparte.
 
 ### Fixed
+- Ingresos: «Retirar fondos» se muestra deshabilitado (`Button` con
+  `disabled`, `accessibilityState`) con la línea «Por ahora las
+  transferencias se coordinan manualmente.», en vez de parecer activo y
+  responder con un toast. Los retiros siguen sin riel definido (OBS-98).
 - Copy sin jerga técnica en la app: se quitan «backend» y «Onboarding» de
   textos visibles (agenda, perfil del maestro, firma de conformidad,
   detalle de reserva, tarjeta de pago retenido, habilitación para cobrar) y

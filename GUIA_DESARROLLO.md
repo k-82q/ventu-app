@@ -111,6 +111,12 @@ resumen** — nunca al revés.
   nativa** (no hay preflight CORS fuera del navegador), pero si el target
   web importa, el fix es `supabase functions deploy <fn> --no-verify-jwt`
   (las funciones ya verifican el actor por su cuenta vía `verifyActor`).
+- **Seguridad (cambio de contraseña): el código del correo no siempre se
+  valida.** La app lo pide siempre, pero Supabase solo lo exige con
+  «Secure password change» activo (Auth → Providers → Email) **y** sesión
+  de más de 24 h; con una sesión más nueva acepta cualquier código. Revisar
+  esa opción en staging y prod. En staging, `reauthenticate` respondió 400
+  (causa sin confirmar) y luego 429 por límite de correos.
 - `getBooking`/`useBooking` (y cualquier lectura `maybeSingle()` sin mapear
   a `null`) puede repetir el bug que tuvo `getBankAccount`: TanStack Query
   v5 no acepta `undefined` como dato resuelto. No se auditó el resto del

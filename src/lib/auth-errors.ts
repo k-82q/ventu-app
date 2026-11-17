@@ -17,6 +17,9 @@ export const AUTH_FAILURE = {
   Network: "network",
   /** OBS-96: los documentos legales cambiaron entre que se mostraron y se enviaron. */
   LegalVersionStale: "legal_version_stale",
+  /** Seguridad: el código del correo no es válido o venció. */
+  InvalidCode: "invalid_code",
+  SamePassword: "same_password",
   Unknown: "unknown",
 } as const;
 
@@ -53,6 +56,8 @@ function classify(error: unknown): AuthFailureKind {
   const code = error.code ?? "";
   if (CREDENTIAL_CODES.has(code)) return AUTH_FAILURE.InvalidCredentials;
   if (RATE_LIMIT_CODES.has(code) || error.status === 429) return AUTH_FAILURE.RateLimited;
+  if (code === "reauthentication_not_valid" || code === "reauthentication_needed") return AUTH_FAILURE.InvalidCode;
+  if (code === "same_password") return AUTH_FAILURE.SamePassword;
   return AUTH_FAILURE.Unknown;
 }
 

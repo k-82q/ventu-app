@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "@/api/client";
 import { getUserRoles } from "@/api/profiles";
 import type { NotificationPref } from "@/api/types";
+import { changePassword, requestPasswordChangeCode } from "@/lib/auth";
 import { useAuth } from "@/providers/AuthProvider";
 
 export const useUserProfile = () =>
@@ -77,3 +78,9 @@ export const useUpdatePersonalData = () => {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["user-profile"] }),
   });
 };
+
+/** Seguridad: código al correo y cambio de contraseña. Sin reintentos: acciones explícitas. */
+export const useRequestPasswordCode = () => useMutation({ mutationFn: requestPasswordChangeCode, retry: false });
+
+export const useChangePassword = () =>
+  useMutation({ mutationFn: ({ password, code }: { password: string; code: string }) => changePassword(password, code), retry: false });

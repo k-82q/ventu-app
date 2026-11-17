@@ -20,6 +20,7 @@ import type { AuthErrorCopy } from "@/features/auth/messages";
 
 const ROWS: { label: string; href: Href }[] = [
   { label: "Datos personales", href: "/cuenta/datos-personales" },
+  { label: "Seguridad", href: "/cuenta/seguridad" },
   { label: "Direcciones", href: "/cuenta/direcciones" },
   { label: "Medios de pago", href: "/cuenta/metodos-pago" },
   { label: "Notificaciones", href: "/cuenta/notificaciones" },

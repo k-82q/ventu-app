@@ -12,6 +12,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   Todo dentro del scroll: en viewports bajos nada queda tapado.
 
 ### Added
+- Fila «Seguridad» en el perfil del cliente y del maestro (`/cuenta/seguridad`):
+  cambio de contraseña con código al correo (`reauthenticate()` y luego
+  `updateUser({ password, nonce })`, sin pedir la actual) y cierre de las
+  demás sesiones (`signOut({ scope: "others" })`). Nuevos `AuthFailure`
+  `invalid_code`/`same_password`. Test en `scripts/account-security.test.mjs`.
+  Supabase solo valida el código con «Secure password change» activo y
+  sesión de más de 24 h (ver GUIA_DESARROLLO.md, Pendiente).
 - Reseñas móviles · El cliente puede dejar una reseña (1–5 estrellas + comentario
   opcional) desde el detalle de una contratación completada (`ReviewSheet`). INSERT
   directo vía RLS `reviews_insert_client`; la validación real (completada, confirmada

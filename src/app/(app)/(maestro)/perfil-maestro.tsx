@@ -22,6 +22,7 @@ const ROWS = [
   { label: "Servicios publicados", href: "/maestro/servicios" },
   { label: "Disponibilidad", href: "/maestro/disponibilidad" },
   { label: "Datos bancarios", href: "/maestro/datos-bancarios" },
+  { label: "Seguridad", href: "/cuenta/seguridad" },
   { label: "Documentos legales", href: "/cuenta/documentos" },
 ] as const;
 

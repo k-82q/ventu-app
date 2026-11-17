@@ -27,7 +27,17 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   «Enviada», estrellas en `primary`/`mutedForeground` y «Sin comentario.» cuando
   el cliente no escribió nada.
 
+### Fixed
+- Cerrar sesión (cliente y maestro) ya no queda pegado en «Cerrando sesión…» si
+  `signOut` falla: el botón se re-habilita y se muestra «No pudimos cerrar tu sesión /
+  Revisa tu conexión e intenta de nuevo.». Lógica en `src/features/auth/sign-out.ts`
+  (`runSignOut`), tests en `scripts/maestro-sign-out.test.mjs`.
 
+### Added
+- Perfil del maestro: botón «Cerrar sesión» (antes solo existía en el perfil del
+  cliente). La caché de TanStack Query la vacía `useResetCacheOnSignOut`, igual que
+  en el cliente.
+- OBS-89 · Plan y decisiones del E2E móvil crítico (resuelve PO-06: **Maestro**;
   PSP determinista por **modo mock con env var**). Diseño del mock de pago,
   escenarios (auth/reserva/pago/OTP/soporte), cobertura de deep links/push,
   gate de CI y dependencias en `docs/mobile/obs-89-e2e-plan.md`. La suite se

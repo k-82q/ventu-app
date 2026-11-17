@@ -132,3 +132,29 @@ export const useCancelBooking = () => {
     }),
   };
 };
+
+/** Reseña existente de una reserva (null si aún no hay). */
+export const useBookingReview = (bookingId: string) =>
+  useQuery({
+    queryKey: ["booking-review", bookingId],
+    queryFn: () => api.getBookingReview(bookingId),
+    enabled: !!bookingId,
+  });
+
+/**
+ * Dejar reseña (cliente) tras una contratación completada. La validación real
+ * —completada, confirmada y única por reserva— la hace la base (OBS-86);
+ * offline-gated y sin reintento automático, como las demás acciones.
+ */
+export const useCreateReview = (providerId: string) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: api.CreateReviewInput) => runOnlineAction(() => api.createReview(input)),
+    retry: false,
+    networkMode: "always",
+    onSuccess: (_result, input) => {
+      qc.invalidateQueries({ queryKey: ["booking-review", input.bookingId] });
+      qc.invalidateQueries({ queryKey: ["provider-profile", providerId] });
+    },
+  });
+};

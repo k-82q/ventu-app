@@ -6,8 +6,8 @@
 import React from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { useRouter } from "expo-router";
-import { ChevronRight } from "lucide-react-native";
-import { Avatar, Card, Credential, Divider, StatusBadge, Text } from "@/theme/components.native";
+import { ChevronRight, LogOut } from "lucide-react-native";
+import { Alert as VAlert, Avatar, Card, Credential, Divider, StatusBadge, Text } from "@/theme/components.native";
 import { useTheme } from "@/theme/theme.native";
 import { layout, radius, space } from "@/theme/tokens";
 import { MaestroHeader } from "@/components/MaestroHeader";
@@ -15,6 +15,8 @@ import { useAuth } from "@/providers/AuthProvider";
 import { useUserProfile } from "@/features/account/queries";
 import { useProviderProfile } from "@/features/catalog/queries";
 import { useProviderOnboarding } from "@/features/maestro/queries";
+import { runSignOut } from "@/features/auth/sign-out";
+import type { AuthErrorCopy } from "@/features/auth/messages";
 
 const ROWS = [
   { label: "Servicios publicados", href: "/maestro/servicios" },
@@ -26,12 +28,18 @@ const ROWS = [
 export default function PerfilMaestro() {
   const c = useTheme();
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const profile = useUserProfile();
   const provider = useProviderProfile(user?.id ?? "");
   const onboarding = useProviderOnboarding();
   const providerData = provider.data;
   const onboardingLabel = onboarding.data?.status === "complete" ? "Completo" : "Pendiente";
+  const [leaving, setLeaving] = React.useState(false);
+  const [signOutError, setSignOutError] = React.useState<AuthErrorCopy | null>(null);
+  const onSignOut = () => {
+    setSignOutError(null);
+    void runSignOut({ signOut, setLeaving, onError: setSignOutError });
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
@@ -99,6 +107,29 @@ export default function PerfilMaestro() {
           })}
         >
           <Text variant="body" style={{ fontFamily: "Inter-Bold" }}>Volver al modo cliente</Text>
+        </Pressable>
+
+        {signOutError ? <VAlert tone="destructive" title={signOutError.title}>{signOutError.body}</VAlert> : null}
+        <Pressable
+          onPress={onSignOut}
+          disabled={leaving}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: leaving, busy: leaving }}
+          style={({ pressed }) => ({
+            height: layout.touchMin + 4,
+            borderRadius: radius.control,
+            borderWidth: 1,
+            borderColor: c.input,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: space[2],
+            opacity: leaving ? 0.55 : 1,
+            backgroundColor: pressed ? c.muted : "transparent",
+          })}
+        >
+          <LogOut size={18} color={c.foreground} strokeWidth={2} />
+          <Text variant="body" style={{ fontFamily: "Inter-Bold" }}>{leaving ? "Cerrando sesión…" : "Cerrar sesión"}</Text>
         </Pressable>
       </ScrollView>
     </View>

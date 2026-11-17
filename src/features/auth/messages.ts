@@ -39,6 +39,14 @@ const COMMON: Record<Exclude<AuthFailureKind, typeof AUTH_FAILURE.InvalidCredent
     title: "Los términos cambiaron",
     body: "Vuelve a revisar los documentos antes de crear tu cuenta.",
   },
+  invalid_code: {
+    title: "El código no es válido",
+    body: "Revisa el último código que te enviamos o pide uno nuevo.",
+  },
+  same_password: {
+    title: "Es tu contraseña actual",
+    body: "Elige una contraseña distinta a la que usas hoy.",
+  },
   unknown: {
     title: "Algo salió mal",
     body: "Inténtalo de nuevo en unos minutos.",

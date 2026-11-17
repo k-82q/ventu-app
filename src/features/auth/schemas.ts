@@ -19,5 +19,14 @@ export const registerSchema = z.object({
   password,
 });
 
+export const changePasswordSchema = z
+  .object({
+    code: z.string().trim().regex(/^\d{6}$/, "El código tiene 6 números."),
+    password,
+    confirm: z.string(),
+  })
+  .refine((v) => v.password === v.confirm, { path: ["confirm"], message: "Las contraseñas no coinciden." });
+
 export type LoginValues = z.infer<typeof loginSchema>;
 export type RegisterValues = z.infer<typeof registerSchema>;
+export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;

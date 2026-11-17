@@ -93,6 +93,25 @@ export async function signOut(): Promise<void> {
   }
 }
 
+/** Seguridad: envía al correo el código que pide `changePassword`. */
+export async function requestPasswordChangeCode(): Promise<void> {
+  const { error } = await supabase.auth.reauthenticate();
+  if (error) throw toAuthFailure(error);
+}
+
+/**
+ * Seguridad: cambia la contraseña con el código del correo y cierra las
+ * demás sesiones. Supabase solo valida el código con «Secure password
+ * change» activo y sesión de más de 24 h (ver GUIA_DESARROLLO.md). Si cerrar las
+ * otras sesiones falla, la contraseña ya cambió: se informa, no se lanza.
+ */
+export async function changePassword(password: string, nonce: string): Promise<{ otherSessionsClosed: boolean }> {
+  const { error } = await supabase.auth.updateUser({ password, nonce });
+  if (error) throw toAuthFailure(error);
+  const { error: othersError } = await supabase.auth.signOut({ scope: "others" });
+  return { otherSessionsClosed: !othersError };
+}
+
 /**
  * Req. 1.1 / 1.3: restaura la sesión guardada. Si el token es inválido o
  * no se puede refrescar, se borra la sesión local y se devuelve `null`.

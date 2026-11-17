@@ -5,6 +5,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Fila «Seguridad» en el perfil del cliente y del maestro (`/cuenta/seguridad`):
+  cambio de contraseña con código al correo (`reauthenticate()` y luego
+  `updateUser({ password, nonce })`, sin pedir la actual) y cierre de las
+  demás sesiones (`signOut({ scope: "others" })`). Nuevos `AuthFailure`
+  `invalid_code`/`same_password`. Test en `scripts/account-security.test.mjs`.
+  Supabase solo valida el código con «Secure password change» activo y
+  sesión de más de 24 h (ver GUIA_DESARROLLO.md, Pendiente).
 - OBS-89 · Plan y decisiones del E2E móvil crítico (resuelve PO-06: **Maestro**;
   PSP determinista por **modo mock con env var**). Diseño del mock de pago,
   escenarios (auth/reserva/pago/OTP/soporte), cobertura de deep links/push,

@@ -9,12 +9,14 @@ import { Pressable, ScrollView, View } from "react-native";
 import { useRouter, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronRight, LogOut, Moon, Smartphone, Sun, Wrench } from "lucide-react-native";
-import { Avatar, Card, Divider, SectionHeader, Skeleton, Text } from "@/theme/components.native";
+import { Alert as VAlert, Avatar, Card, Divider, SectionHeader, Skeleton, Text } from "@/theme/components.native";
 import { elevation, useTheme } from "@/theme/theme.native";
 import { layout, radius, space } from "@/theme/tokens";
 import { useThemePreference, type ThemePreference } from "@/theme/theme-preference";
 import { useUserProfile, useUserRoles } from "@/features/account/queries";
 import { useAuth } from "@/providers/AuthProvider";
+import { runSignOut } from "@/features/auth/sign-out";
+import type { AuthErrorCopy } from "@/features/auth/messages";
 
 const ROWS: { label: string; href: Href }[] = [
   { label: "Datos personales", href: "/cuenta/datos-personales" },
@@ -174,10 +176,11 @@ function AccountActions() {
   const roles = useUserRoles();
   const { signOut } = useAuth();
   const [leaving, setLeaving] = React.useState(false);
+  const [signOutError, setSignOutError] = React.useState<AuthErrorCopy | null>(null);
 
-  const onSignOut = async () => {
-    setLeaving(true);
-    await signOut();
+  const onSignOut = () => {
+    setSignOutError(null);
+    void runSignOut({ signOut, setLeaving, onError: setSignOutError });
   };
 
   return (
@@ -185,6 +188,7 @@ function AccountActions() {
       {roles.data?.isProvider ? (
         <OutlineAction icon={Wrench} label="Modo maestro" onPress={() => router.replace("/agenda")} />
       ) : null}
+      {signOutError ? <VAlert tone="destructive" title={signOutError.title}>{signOutError.body}</VAlert> : null}
       <OutlineAction icon={LogOut} label={leaving ? "Cerrando sesión…" : "Cerrar sesión"} disabled={leaving} onPress={onSignOut} />
     </View>
   );

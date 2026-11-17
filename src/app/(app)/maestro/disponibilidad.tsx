@@ -118,7 +118,7 @@ function SlotRow({
           {slot.startTime} – {slot.endTime}
         </Text>
       </View>
-      <Pressable onPress={onDelete} accessibilityRole="button" accessibilityLabel={`Eliminar franja de ${WEEKDAYS[slot.weekday]}`} hitSlop={6}>
+      <Pressable onPress={onDelete} accessibilityRole="button" accessibilityLabel={`Eliminar franja de ${WEEKDAYS[slot.weekday]}`} style={{ padding: (layout.touchMin - 18) / 2, margin: -(layout.touchMin - 18) / 2 }}>
         <Trash2 size={18} color={c.destructive} strokeWidth={2} />
       </Pressable>
     </View>

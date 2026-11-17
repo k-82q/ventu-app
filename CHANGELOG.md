@@ -38,6 +38,10 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   `authenticated` hasta agregarla al grant. Control de `rut` = tarea aparte.
 
 ### Fixed
+- Ingresos: «Retirar fondos» se muestra deshabilitado (`Button` con
+  `disabled`, `accessibilityState`) con la línea «Por ahora las
+  transferencias se coordinan manualmente.», en vez de parecer activo y
+  responder con un toast. Los retiros siguen sin riel definido (OBS-98).
 - `auth-signup`: el consentimiento se valida contra la versión vigente de cada
   slug (mayor `publication_order`), no contra todas las publicadas. Con una
   segunda versión publicada de un documento, todo registro nuevo respondía 409

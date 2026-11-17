@@ -119,9 +119,6 @@ export default function Agenda() {
           )}
         </View>
 
-        <Text variant="caption" tone="muted">
-          El cierre del servicio y el estado del pago se muestran por separado según la respuesta del backend.
-        </Text>
       </ScrollView>
     </View>
   );

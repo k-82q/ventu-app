@@ -38,6 +38,11 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
   `authenticated` hasta agregarla al grant. Control de `rut` = tarea aparte.
 
 ### Fixed
+- Copy sin jerga técnica en la app: se quitan «backend» y «Onboarding» de
+  textos visibles (agenda, perfil del maestro, firma de conformidad,
+  detalle de reserva, tarjeta de pago retenido, habilitación para cobrar) y
+  «visita(s) por liberar» pasa a singular/plural real en Ingresos
+  (`scripts/earnings-held-note.test.mjs`).
 - `auth-signup`: el consentimiento se valida contra la versión vigente de cada
   slug (mayor `publication_order`), no contra todas las publicadas. Con una
   segunda versión publicada de un documento, todo registro nuevo respondía 409

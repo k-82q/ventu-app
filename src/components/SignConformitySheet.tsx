@@ -30,7 +30,7 @@ export function SignConformitySheet({
     <BottomSheet visible={visible} onClose={onClose} title="Firmar la conformidad">
       <View style={{ gap: space[3] }}>
         <Text variant="bodySm" tone="muted">
-          {`Registrarás la conformidad del servicio de ${providerName}. El estado del pago se actualizará por separado según la respuesta del backend.`}
+          {`Registrarás la conformidad del servicio de ${providerName}. El estado del pago se actualizará por separado, cuando quede confirmado.`}
         </Text>
         {error ? <VAlert tone="warning" title="No se pudo confirmar">{error}</VAlert> : null}
         <Button variant="primary" size="lg" loading={pending} onPress={onConfirm}>

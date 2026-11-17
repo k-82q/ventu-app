@@ -180,7 +180,7 @@ export default function ReservaDetalle() {
             Firmar conformidad
           </Button>
           <Text variant="caption" tone="muted">
-            Al firmar confirmas que el trabajo quedó conforme. El estado del pago se mostrará por separado cuando el backend lo confirme.
+            Al firmar confirmas que el trabajo quedó conforme. El estado del pago se actualizará por separado, cuando quede confirmado.
           </Text>
         </StickyFooter>
       ) : null}
@@ -389,8 +389,8 @@ function ConformityAlert({ b, otpExpired }: { b: LoadedBooking; otpExpired: bool
     return (
       <VAlert tone="success" title="Conformidad firmada">
         {b.paymentStatus === "released"
-          ? `El backend confirmó el pago liberado a ${b.providerName.split(" ")[0]}.`
-          : "Servicio completado. El backend aún no informa una liberación de pago."}
+          ? `El pago a ${b.providerName.split(" ")[0]} ya fue liberado.`
+          : "Servicio completado. La liberación del pago aún está en proceso."}
       </VAlert>
     );
   }

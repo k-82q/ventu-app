@@ -4,6 +4,13 @@ Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- Login y registro (`AuthFormLayout`) pasan a un layout móvil «héroe + hoja»: banda
+  superior en `primarySubtle` con el sello `ShieldCheck`, la marca «Ventu» y la línea
+  «Tu pago queda en custodia hasta que el trabajo esté conforme.»; debajo, una hoja
+  con esquinas `radius.expressive` que lleva título, formulario y enlace secundario.
+  Todo dentro del scroll: en viewports bajos nada queda tapado.
+
 ### Added
 - Reseñas móviles · El cliente puede dejar una reseña (1–5 estrellas + comentario
   opcional) desde el detalle de una contratación completada (`ReviewSheet`). INSERT

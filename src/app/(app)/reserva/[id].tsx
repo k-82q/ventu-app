@@ -169,7 +169,7 @@ export default function ReservaDetalle() {
             Firmar conformidad
           </Button>
           <Text variant="caption" tone="muted">
-            Al firmar confirmas que el trabajo quedó conforme. El estado del pago se mostrará por separado cuando el backend lo confirme.
+            Al firmar confirmas que el trabajo quedó conforme. El estado del pago se actualizará por separado, cuando quede confirmado.
           </Text>
         </StickyFooter>
       ) : null}

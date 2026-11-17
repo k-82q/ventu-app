@@ -59,13 +59,13 @@ export default function PerfilMaestro() {
 
         <Card style={{ gap: space[2], padding: space[3] }}>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Text variant="bodySm" style={{ fontFamily: "Inter-Bold" }}>Onboarding financiero</Text>
+            <Text variant="bodySm" style={{ fontFamily: "Inter-Bold" }}>Habilitación para cobrar</Text>
             <StatusBadge tone={onboarding.data?.status === "complete" ? "success" : "neutral"}>{onboardingLabel}</StatusBadge>
           </View>
           <Text variant="bodySm" tone="muted">
             {onboarding.data?.status === "complete"
-              ? "La configuración del proveedor está completa. Los estados de pago se muestran sólo cuando el backend confirma la operación."
-              : "Completa la información solicitada para habilitar las funciones disponibles del proveedor."}
+              ? "Tus datos para recibir pagos están completos."
+              : "Completa tus datos para poder recibir pagos."}
           </Text>
         </Card>
 

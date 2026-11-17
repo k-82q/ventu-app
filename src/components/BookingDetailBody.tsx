@@ -147,8 +147,8 @@ function ConformityAlert({ b, otpExpired }: { b: LoadedBooking; otpExpired: bool
     return (
       <VAlert tone="success" title="Conformidad firmada">
         {b.paymentStatus === "released"
-          ? `El backend confirmó el pago liberado a ${b.providerName.split(" ")[0]}.`
-          : "Servicio completado. El backend aún no informa una liberación de pago."}
+          ? `El pago a ${b.providerName.split(" ")[0]} ya fue liberado.`
+          : "Servicio completado. La liberación del pago aún está en proceso."}
       </VAlert>
     );
   }

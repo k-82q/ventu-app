@@ -45,4 +45,35 @@ Cada integrante tiene su log completo de commits:
 - [Vicente Riquelme](log-vicente-riquelme.md) — 143 commits
 - [Jordan Guevara](log-jordan-guevara.md) — 12 commits
 
+## Aportes de Jordan Guevara en documentación
+
+Además de sus contribuciones al desarrollo web, participo en la
+organización y elaboración de la documentación del proyecto Ventu:
+
+- Estructuración y actualización del informe final del Proyecto APT.
+- Organización de los contenidos según los requisitos de la entrega.
+- Recopilación de información técnica desde Jira y GitHub.
+- Documentación del avance, resultados y dificultades de los sprints.
+- Organización de las mini reviews y retrospectivas en el informe.
+- Apoyo en la documentación de Scrum y la Definition of Done.
+- Organización de objetivos, metodología, competencias y conclusiones.
+- Revisión de la redacción, ortografía y formato del informe.
+- Actualización del índice, títulos, enlaces y referencias del documento.
+
+### Evidencias y trazabilidad
+
+- Recopilación de capturas de la aplicación web y móvil.
+- Organización de evidencias del tablero Jira por sprint.
+- Rotulación y orden de imágenes en el informe.
+- Relación de tareas OBS con commits, pull requests y resultados de pruebas.
+- Incorporación de enlaces a repositorios y documentación de respaldo.
+- Seguimiento de información pendiente para la entrega.
+
+### Presentación final
+
+- Organización del contenido de la presentación del proyecto.
+- Apoyo en la preparación de diapositivas y material visual.
+- Preparación de la explicación del problema, la solución y los objetivos.
+- Revisión de la coherencia entre la presentación y el informe.
+
 Aporte a la base de datos y backend: ver [`docs/base-de-datos`](../base-de-datos/README.md) (repositorio ventu-app).
